@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { CircleCheck, CircleAlert, Clock3, KeyRound, ShieldCheck } from "lucide-react";
+import { History, CircleCheck, CircleAlert, Clock3, ShieldCheck } from "lucide-react";
 
 const progress: Record<string, string> = {
   submitted: "待审批", returned: "待补充", rejected: "未通过", approved: "待发布",
@@ -14,7 +14,7 @@ const actions: Record<string, string> = {
   "acceptance-submitted": "已提交验收记录", completed: "已确认验收记录",
 };
 
-const keyStates = {
+export const keyStates = {
   pending: { label: "待领取", icon: Clock3 },
   claimed: { label: "已领取", icon: CircleCheck },
   expired: { label: "已过期，未领取", icon: CircleAlert },
@@ -89,7 +89,7 @@ export function Timeline({ item, admin }: { item: {
   events: Event[]; applicant: string; applicant_name: string; approved: { public: boolean } | null;
 }; admin: boolean }) {
   const history = item.events;
-  return <section className="application-review"><h3>办理记录</h3>
+  return <section className="application-review timeline-panel"><h3><History size={18} />办理记录</h3>
     <ol className="application-timeline">{history.map((event, index) => {
       const issued = event.action === "publishing" || event.action === "reissuing";
       const next = issued && !item.approved?.public && history.slice(index + 1).find(e =>

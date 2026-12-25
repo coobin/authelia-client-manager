@@ -1,0 +1,150 @@
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  --ink: #182c36;
+  --text: #354c58;
+  --muted: #647784;
+  --bg: #f4f7f8;
+  --line: #dfe7ea;
+  --soft: #f6f9fa;
+  --rail: #102f39;
+  --accent: #087b70;
+  --deep: #05675e;
+  --tint: #e5f5f0;
+  --green: #13734d;
+  --red: #b13737;
+  --radius: 14px;
+  --shadow: 0 2px 4px rgb(18 53 65 / 3%);
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, h2, h3, p, dl, dd, ol, fieldset { margin: 0; }
+h1, h2, h3, strong, b { font-weight: 620; }
+h1, h2, h3 { line-height: 1.38; color: var(--ink); text-wrap: pretty; }
+h1 { font-size: 26px; letter-spacing: -.5px; }
+h2 { font-size: 18px; }
+h3 { font-size: 16px; }
+p, dd, code, h1, h2, h3, small, strong { overflow-wrap: anywhere; }
+small, .muted, .footnote { display: block; color: var(--muted); font-size: 13px; line-height: 1.65; }
+svg { display: block; flex-shrink: 0; }
+.lucide { stroke-width: 1.8; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { color: var(--deep); }
+button, input, textarea, select { font: inherit; color: var(--ink); }
+button, .portal-login {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  min-height: 37px;
+  padding: 7px 14px;
+  border: 1px solid #d5dfe2;
+  border-radius: 8px;
+  background: white;
+  color: var(--text);
+  font-weight: 520;
+  line-height: 1.45;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .14s, color .14s, border-color .14s;
+}
+button:hover:enabled { color: var(--deep); background-color: #f3faf8; border-color: #9bcac0; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+button.primary, .primary.portal-login { color: white; border-color: var(--accent); background-color: var(--accent); }
+button.primary:enabled:hover, .primary.portal-login:hover { color: white; background-color: var(--deep); border-color: var(--deep); }
+:focus-visible { outline: 3px solid #54bbac; outline-offset: 3px; }
+label { display: flex; flex-direction: column; gap: 8px; font-weight: 540; min-width: 0; }
+label small { font-weight: 400; }
+input:not([type="checkbox"]), textarea, select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #d3dfe2;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: white;
+  font-weight: 400;
+  transition: border-color .12s, box-shadow .12s;
+}
+input::placeholder, textarea::placeholder { color: #81919b; }
+input:not([type="checkbox"]):focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px #1094811a;
+}
+input[readonly]:not([type="checkbox"]), textarea[readonly] { background: var(--soft); color: var(--text); }
+input[type="checkbox"] { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
+.check, .checkbox { flex-direction: row; align-items: flex-start; font-weight: 400; line-height: 1.65; color: var(--text); cursor: pointer; }
+textarea { resize: vertical; line-height: 1.65; }
+summary, select { cursor: pointer; }
+code, .mono, .parameter-text, .claim-secret-text, .application-secret textarea, .modal textarea, .application-review textarea[readonly] {
+  font: 13px/1.7 "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+code { display: block; font-size: 12px; color: var(--muted); }
+body:has(.overlay), body:has(dialog[open]) { overflow: hidden; }
+.clipboard-helper { position: fixed; inset: 0 auto auto -10000px; width: 1px; height: 1px; opacity: 0; }
+.loading, .empty { text-align: center; padding: 58px 25px; color: var(--muted); }
+.empty svg { margin: 0 auto 12px; color: #7a9a9a; }
+.empty h3 { margin-bottom: 10px; }
+.panel, .application-review, .key-summary, .record-list, .deliveries, .form-section, .settings-panel {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.banner, .notice, .error, .impact, .claim-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  background: #ebf3fc;
+  color: #335c82;
+  border: 1px solid #d0e3f5;
+  border-radius: 9px;
+  padding: 12px 16px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  margin-bottom: 18px;
+}
+.notice { color: var(--green); background: #eaf8f2; border-color: #c4e9d4; }
+.impact, .claim-warning { display: block; background: #fff8e9; color: #895213; border-color: #f5e2bc; }
+.error { background: #fff2f1; color: var(--red); border-color: #fad4d1; }
+.error-text { flex: 1; }
+.error button, .notice button { color: inherit; border: 0; padding: 3px; min-height: 0; background: none; margin-left: auto; }
+.error svg, .notice svg { margin-top: 2px; }
+input.input-error:not([type="checkbox"]), select.input-error, textarea.input-error { border-color: #d05452; background: #fff7f6; }
+.tag, .environment {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #506474;
+  background: #edf2f5;
+  font-weight: 520;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  padding: 3px 9px;
+  border-radius: 6px;
+}
+.tag.success, .key-claimed { color: var(--green); background: #e5f6ec; }
+.key-pending, .request-returned, .request-attention { color: #975900; background: #fff2d9; }
+.key-expired, .key-unavailable, .request-failed, .request-rejected { color: var(--red); background: #feebeb; }
+.environment.production, .tag.prod, .key-publishing { color: var(--deep); background: var(--tint); }
+.environment.test { color: #466686; background: #edf3fa; }
+.environment.development { color: #70549b; background: #f2eefc; }
+@media (max-width: 600px) {
+  h1 { font-size: 22px; }
+  .error, .notice, .banner { flex-wrap: wrap; padding: 11px 13px; }
+  button { min-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

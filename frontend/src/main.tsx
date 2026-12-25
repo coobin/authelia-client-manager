@@ -1,14 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  KeyRound,
-  Plus,
+  ArrowRight,
   Search,
-  ArrowLeft,
   Check,
   ShieldCheck,
   RefreshCw,
-  LogOut,
   Copy,
   X,
   ClipboardList,
@@ -19,6 +16,9 @@ import {
   AlertCircle,
 } from "lucide-react";
 import "./style.css";
+import { Console, type Tab } from "./console";
+import { AppIcon, Brand, EntryVisual } from "./identity";
+import { timestamp } from "./applicationStatus";
 import QRCode from "qrcode";
 import { ApplicantPortal, ApplicationPanel } from "./applications";
 type Client = {
@@ -209,14 +209,15 @@ function ClaimPortal({
 
   return (
     <div className="claim-container">
+      <Brand href="/" />
       <div className="claim-card">
         {loading ? (
-          <div style={{ textAlign: "center", padding: "40px 0" }}>
+          <div className="claim-header">
             <div className="claim-icon-wrapper">
               <RefreshCw size={28} />
             </div>
             <h2>正在获取密钥信息…</h2>
-            <p style={{ color: "#6b7e90" }}>安全凭证校验中，请稍候</p>
+            <p className="muted">安全凭证校验中，请稍候</p>
           </div>
         ) : error ? (
           <div>
@@ -344,7 +345,7 @@ function ClaimPortal({
                 <div className="claim-meta-row">
                   <span className="claim-meta-label">有效期至</span>
                   <span className="claim-meta-value">
-                    {new Date(info.expires * 1000).toLocaleString()}
+                    {timestamp(info.expires)}
                   </span>
                 </div>
               </div>
@@ -380,7 +381,7 @@ function App() {
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false);
   const [inv, setInv] = useState<Inventory | null>(null),
-    [selectedTab, setTab] = useState<string | null>(null),
+    [selectedTab, setTab] = useState<Tab | null>(null),
     [query, setQuery] = useState(""),
     [jobs, setJobs] = useState<any[]>([]),
     [drafts, setDrafts] = useState<any[]>([]),
@@ -547,9 +548,19 @@ function App() {
   }
   function parameter(c: Client) {
     setParams(
-      `应用：${c.client_name}\nIssuer：${inv?.issuer}\n自动发现：${inv?.issuer}/.well-known/openid-configuration\nClient ID：${c.client_id}\n登录流程：Authorization Code\nPKCE：${c.require_pkce === false ? "未强制" : "S256"}\nScope：${c.scopes.join(" ")}\n客户端认证：${c.token_endpoint_auth_method || (c.public ? "none" : "client_secret_basic")}\n回调地址：\n${c.redirect_uris.join("\n")}\n\n${c.public ? "公共客户端，无客户端密钥" : "Client Secret 通过单独的安全渠道交付"}`,
+      `应用：${c.client_name}\nIssuer：${inv?.issuer}\n自动发现：${inv?.issuer}/.well-known/openid-configuration\nClient ID：${c.client_id}\n登录流程：Authorization Code\nPKCE：${c.require_pkce === false ? "未强制" : "S256"}\nScope：${c.scopes?.join(" ") || ""}\n客户端认证：${c.token_endpoint_auth_method || (c.public ? "none" : "client_secret_basic")}\n回调地址：\n${c.redirect_uris?.join("\n") || ""}\n\n${c.public ? "公共客户端，无客户端密钥" : "Client Secret 通过单独的安全渠道交付"}`,
     );
   }
+  const clients =
+    inv?.clients.filter((c) =>
+      [c.client_name, c.client_id, c.owner, c.redirect_uris?.join(" ")]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+    ) || [];
+  const clientNames = new Map(
+    inv?.clients.map((c) => [c.client_id, c.client_name]),
+  );
   if (claimId)
     return (
       <ClaimPortal
@@ -564,243 +575,161 @@ function App() {
   if (!me || me.role === "applicant")
     return (
       <main className="login-page">
-        <div className="login-brand">
-          <KeyRound size={40} />
-          <h1>
-            统一认证
-            <br />
-            应用管理
-          </h1>
-          <p>集中登记应用，安全发布接入配置。</p>
-          <span>Authelia Client Manager</span>
-        </div>
-        <form
-          className="login-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            run(async () => {
-              if (setupRequired && login.password !== confirmPassword)
-                throw new Error("两次输入的密码不一致");
-              try {
-                const m = await api(
-                  setupRequired ? "/setup" : "/login",
-                  setupRequired
-                    ? {
-                        username: login.username,
-                        password: login.password,
-                        confirm_password: confirmPassword,
-                      }
-                    : login,
-                );
-                csrf = m.csrf;
-                setMe(await api("/me"));
-                setSetupRequired(false);
-                setLogin({ username: "", password: "", code: "" });
-                setConfirmPassword("");
-                setLoginTotp(false);
-              } catch (e) {
-                if ((e as any).totpRequired) setLoginTotp(true);
-                throw e;
-              }
-            });
-          }}
-        >
-          <ShieldCheck size={28} />
-          <h2>{setupRequired ? "创建管理员账户" : "管理员登录"}</h2>
-          <p>
-            {setupRequired
-              ? "设置你的账号和密码，完成后即可开始使用。"
-              : me?.role === "applicant"
-                ? "当前使用员工统一账号。请使用本地管理员账号和密码登录。"
-                : "输入账号和密码登录。"}
-          </p>
-          <label>
-            账号
-            <input
-              required
-              autoComplete="username"
-              minLength={setupRequired ? 3 : 1}
-              maxLength={64}
-              value={login.username}
-              onChange={(e) => {
-                setLogin({ ...login, username: e.target.value, code: "" });
-                setLoginTotp(false);
-              }}
-            />
-            {setupRequired && <small>3 至 64 个字符，不含空格。</small>}
-          </label>
-          <label>
-            密码
-            <input
-              required
-              type="password"
-              autoComplete={setupRequired ? "new-password" : "current-password"}
-              minLength={setupRequired ? 8 : 1}
-              maxLength={200}
-              value={login.password}
-              onChange={(e) => setLogin({ ...login, password: e.target.value })}
-            />
-            {setupRequired && <small>至少 8 个字符。</small>}
-          </label>
-          {setupRequired && (
+        <EntryVisual admin />
+        <div className="entry-body">
+          <form
+            className="login-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              run(async () => {
+                if (setupRequired && login.password !== confirmPassword)
+                  throw new Error("两次输入的密码不一致");
+                try {
+                  const m = await api(
+                    setupRequired ? "/setup" : "/login",
+                    setupRequired
+                      ? {
+                          username: login.username,
+                          password: login.password,
+                          confirm_password: confirmPassword,
+                        }
+                      : login,
+                  );
+                  csrf = m.csrf;
+                  setMe(await api("/me"));
+                  setSetupRequired(false);
+                  setLogin({ username: "", password: "", code: "" });
+                  setConfirmPassword("");
+                  setLoginTotp(false);
+                } catch (e) {
+                  if ((e as any).totpRequired) setLoginTotp(true);
+                  throw e;
+                }
+              });
+            }}
+          >
+            <span className="entry-icon">
+              <ShieldCheck size={24} />
+            </span>
+            <h2>{setupRequired ? "创建管理员账户" : "管理员登录"}</h2>
+            <p>
+              {setupRequired
+                ? "设置你的账号和密码，完成后即可开始使用。"
+                : me?.role === "applicant"
+                  ? "当前使用员工统一账号。请使用本地管理员账号和密码登录。"
+                  : "输入账号和密码登录。"}
+            </p>
             <label>
-              确认密码
+              账号
+              <input
+                required
+                autoComplete="username"
+                minLength={setupRequired ? 3 : 1}
+                maxLength={64}
+                value={login.username}
+                onChange={(e) => {
+                  setLogin({ ...login, username: e.target.value, code: "" });
+                  setLoginTotp(false);
+                }}
+              />
+              {setupRequired && <small>3 至 64 个字符，不含空格。</small>}
+            </label>
+            <label>
+              密码
               <input
                 required
                 type="password"
-                autoComplete="new-password"
-                minLength={8}
+                autoComplete={
+                  setupRequired ? "new-password" : "current-password"
+                }
+                minLength={setupRequired ? 8 : 1}
                 maxLength={200}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
+                value={login.password}
+                onChange={(e) =>
+                  setLogin({ ...login, password: e.target.value })
+                }
               />
+              {setupRequired && <small>至少 8 个字符。</small>}
             </label>
-          )}
-          {!setupRequired && loginTotp && (
-            <label>
-              动态验证码
-              <input
-                required
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{6}"
-                maxLength={6}
-                value={login.code}
-                onChange={(e) => setLogin({ ...login, code: e.target.value })}
-              />
-            </label>
-          )}
-          {error && (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          )}
-          <button className="primary" disabled={busy}>
-            {setupRequired ? "创建账户并开始使用" : "登录"}
-          </button>
-          <small>
-            {setupRequired
-              ? "双因素认证默认关闭，可在设置中开启。"
-              : "开启双因素认证的账户需要验证动态码。"}
-          </small>
-          {!setupRequired && <a href="/">应用接入申请入口</a>}
-        </form>
+            {setupRequired && (
+              <label>
+                确认密码
+                <input
+                  required
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  maxLength={200}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                />
+              </label>
+            )}
+            {!setupRequired && loginTotp && (
+              <label>
+                动态验证码
+                <input
+                  required
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  value={login.code}
+                  onChange={(e) => setLogin({ ...login, code: e.target.value })}
+                />
+              </label>
+            )}
+            {error && (
+              <p role="alert" className="error">
+                {error}
+              </p>
+            )}
+            <button className="primary" disabled={busy}>
+              {setupRequired ? "创建账户并开始使用" : "登录"}
+            </button>
+            <small>
+              {setupRequired
+                ? "双因素认证默认关闭，可在设置中开启。"
+                : "开启双因素认证的账户需要验证动态码。"}
+            </small>
+            {!setupRequired && (
+              <a href="/">
+                应用接入申请入口 <ArrowRight size={15} />
+              </a>
+            )}
+          </form>
+        </div>
       </main>
     );
   return (
-    <div className="shell">
-      <aside className="sidebar">
-        <a className="brand" href="/admin">
-          <KeyRound />
-          <strong>
-            统一认证<span>应用管理</span>
-          </strong>
-        </a>
-        <nav>
-          {[
-            ["clients", "应用登记", Layers],
-            ...(canReview ? [["applications", "接入申请审批", ClipboardList]] : []),
-            ["drafts", "待发布", ClipboardList],
-            ["jobs", "发布记录", History],
-            ["audit", "操作记录", ShieldCheck],
-            ...(admin ? [["settings", "设置", LockKeyhole]] : []),
-          ].map(([id, title, Icon]) => (
-            <button
-              key={id as string}
-              className={tab === id ? "active" : ""}
-              onClick={() => {
-                setTab(id as string);
-                if (id === "audit")
-                  run(async () => setAudit(await api("/audit")));
-              }}
-            >
-              {React.createElement(Icon as any, { size: 19 })}
-              {title as string}
-              {id === "drafts" && drafts.filter((x) => !x.used).length > 0 && (
-                <b>{drafts.filter((x) => !x.used).length}</b>
-              )}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <span>
-            <span className="dot" />
-            {inv?.demo ? "演示环境" : inv?.writable ? "发布已启用" : "只读纳管"}
-          </span>
-          <p>
-            {me.username} · {admin ? "管理员" : "只读审计员"}
-          </p>
-          <button
-            onClick={() =>
-              run(async () => {
-                await api("/logout", {});
-                setMe(null);
-                setInv(null);
-                setTab(null);
-              })
-            }
-          >
-            <LogOut size={16} />
-            退出登录
-          </button>
-        </div>
-      </aside>
-      <main className="workspace">
-        <header>
-          <div>
-            <p className="breadcrumb">
-              统一认证 /{" "}
-              {
-                (
-                  {
-                    clients: "应用登记",
-                    drafts: "待发布",
-                    jobs: "发布记录",
-                    audit: "操作记录",
-                    settings: "设置",
-                    applications: "接入申请",
-                  } as any
-                )[tab]
-              }
-            </p>
-            <h1>
-              {
-                (
-                  {
-                    clients: "管理应用接入",
-                    drafts: "检查待发布变更",
-                    jobs: "查看发布结果",
-                    audit: "查看管理操作",
-                    settings: "账户安全设置",
-                    applications: "审批应用接入申请",
-                  } as any
-                )[tab]
-              }
-            </h1>
-          </div>
-          <div className="header-actions">
-            {admin && <a href="/">{canReview ? "申请门户" : "接入申请入口"}</a>}
-            {tab !== "applications" && <button title="刷新" onClick={() => run(refresh)}>
-              <RefreshCw size={17} />
-            </button>}
-            {admin && (
-              <button className="primary" onClick={() => open()}>
-                <Plus size={17} />
-                新增应用
-              </button>
-            )}
-          </div>
-        </header>
-        {inv?.demo && (
-          <div className="banner">
-            演示环境使用虚构应用；发布操作只修改演示配置。
-          </div>
-        )}
-        {inv && !inv.writable && (
-          <div className="banner">
-            当前为只读纳管，可查看应用和检查草稿。服务器管理员启用发布后，才能应用变更。
-          </div>
-        )}
+    <>
+      <Console
+        tab={tab}
+        user={me.username}
+        admin={admin}
+        reviewer={canReview}
+        inventory={inv}
+        pending={drafts.filter((x) => !x.used).length}
+        navigate={(id) => {
+          setTab(id);
+          if (id === "audit") run(async () => setAudit(await api("/audit")));
+        }}
+        onRefresh={() =>
+          run(async () => {
+            await refresh();
+            if (tab === "audit") setAudit(await api("/audit"));
+          })
+        }
+        onCreate={() => open()}
+        onLogout={() =>
+          run(async () => {
+            await api("/logout", {});
+            setMe(null);
+            setInv(null);
+            setTab(null);
+          })
+        }
+      >
         {error && (
           <div className="error" role="alert">
             {error}
@@ -827,19 +756,22 @@ function App() {
             updated={async () => setMe(await api("/me"))}
           />
         )}
-        {tab === "applications" && canReview && <ApplicationPanel api={api} admin me={me} />}
+        {tab === "applications" && canReview && (
+          <ApplicationPanel api={api} admin me={me} />
+        )}
         {tab === "clients" && (
-          <>
+          <section className="panel inventory">
             <div className="toolbar">
               <div>
-                <strong>{inv?.clients.length || 0}</strong> 个已登记应用
-                <span>每个应用及环境独立管理</span>
+                <strong>{clients.length}</strong>{" "}
+                {query ? "个匹配的应用" : "个已登记应用"}
               </div>
               <label className="search">
                 <Search size={17} />
                 <input
                   aria-label="搜索应用"
-                  placeholder="搜索名称或客户端标识"
+                  type="search"
+                  placeholder="搜索应用、负责人或地址"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
@@ -857,77 +789,83 @@ function App() {
                   </tr>
                 </thead>
                 <tbody>
-                  {inv?.clients
-                    .filter((c) =>
-                      (c.client_name + c.client_id)
-                        .toLowerCase()
-                        .includes(query.toLowerCase()),
-                    )
-                    .map((c) => (
-                      <tr key={c.client_id}>
-                        <td>
-                          <strong>
-                            {c.client_name}
-                            {c.disabled && <span className="tag">已停用</span>}
-                          </strong>
-                          <code title={c.client_id}>{c.client_id}</code>
-                        </td>
-                        <td>
-                          <span
-                            className={
-                              "tag " +
-                              (c.environment === "production" ? "prod" : "")
-                            }
-                          >
-                            {labels[c.environment || "unclassified"]}
-                          </span>
-                          <small>{c.owner || "负责人待补充"}</small>
-                        </td>
-                        <td>
-                          <span
-                            className="uri"
-                            title={c.redirect_uris.join("\n")}
-                          >
-                            {c.redirect_uris[0]}
-                          </span>
-                          {c.redirect_uris.length > 1 && (
-                            <small>
-                              另有 {c.redirect_uris.length - 1} 个回调地址
-                            </small>
-                          )}
-                        </td>
-                        <td>
-                          <span>
-                            {c.authorization_policy === "two_factor"
-                              ? "双因素"
-                              : "单因素"}
-                          </span>
-                          <small>
-                            {c.public ? "公共客户端" : "后端客户端"} ·{" "}
-                            {c.require_pkce === false ? "PKCE 未强制" : "PKCE"}
-                          </small>
-                        </td>
-                        <td>
-                          <div className="actions">
-                            <button onClick={() => parameter(c)}>
-                              接入参数
-                            </button>
-                            {admin && (
-                              <button
-                                disabled={!c.editable}
-                                onClick={() =>
-                                  open(c, c.disabled ? "restore" : "upsert")
-                                }
-                              >
-                                {c.disabled ? "恢复" : "管理"}
-                              </button>
-                            )}
+                  {clients.map((c) => (
+                    <tr key={c.client_id}>
+                      <td>
+                        <div className="app-cell">
+                          <AppIcon name={c.client_name} />
+                          <div>
+                            <strong>
+                              {c.client_name}
+                              {c.disabled && (
+                                <span className="tag">已停用</span>
+                              )}
+                            </strong>
+                            <code title={c.client_id}>{c.client_id}</code>
                           </div>
-                        </td>
-                      </tr>
-                    ))}
+                        </div>
+                      </td>
+                      <td data-label="环境与负责人">
+                        <span
+                          className={
+                            "tag " +
+                            (c.environment === "production" ? "prod" : "")
+                          }
+                        >
+                          {labels[c.environment || "unclassified"]}
+                        </span>
+                        <small>{c.owner || "负责人待补充"}</small>
+                      </td>
+                      <td data-label="接入地址">
+                        <span
+                          className="uri"
+                          title={c.redirect_uris?.join("\n")}
+                        >
+                          {c.redirect_uris?.[0] || "—"}
+                        </span>
+                        {c.redirect_uris?.length > 1 && (
+                          <small>
+                            另有 {c.redirect_uris.length - 1} 个回调地址
+                          </small>
+                        )}
+                      </td>
+                      <td data-label="认证要求">
+                        <span>
+                          {c.authorization_policy === "two_factor"
+                            ? "双因素"
+                            : "单因素"}
+                        </span>
+                        <small>
+                          {c.public ? "公共客户端" : "后端客户端"} ·{" "}
+                          {c.require_pkce === false ? "PKCE 未强制" : "PKCE"}
+                        </small>
+                      </td>
+                      <td>
+                        <div className="actions">
+                          <button onClick={() => parameter(c)}>接入参数</button>
+                          {admin && (
+                            <button
+                              disabled={!c.editable}
+                              onClick={() =>
+                                open(c, c.disabled ? "restore" : "upsert")
+                              }
+                            >
+                              {c.disabled ? "恢复" : "管理"}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
+              {inv && inv.clients.length > 0 && !clients.length && (
+                <div className="empty">
+                  <Search />
+                  <h3>没有匹配的应用</h3>
+                  <button onClick={() => setQuery("")}>清除搜索</button>
+                </div>
+              )}
               {inv?.clients.length === 0 && (
                 <div className="empty">
                   <Layers />
@@ -939,10 +877,14 @@ function App() {
             <p className="footnote">
               配置以认证服务当前文件为准。保存草稿后，需要发布才能生效。
             </p>
-          </>
+          </section>
         )}
         {tab === "drafts" && (
           <div className="record-list">
+            <div className="record-title">
+              <h2>配置草稿</h2>
+              <span>{drafts.filter((d) => !d.used).length} 项待发布</span>
+            </div>
             {drafts.map((d) => (
               <article key={d.id}>
                 <ClipboardList />
@@ -958,7 +900,7 @@ function App() {
                       : d.validated
                         ? "检查通过"
                         : "尚未检查"}{" "}
-                    · {new Date(d.created * 1000).toLocaleString()}
+                    · {timestamp(d.created)}
                   </small>
                 </div>
                 {admin && !d.used && (
@@ -1007,12 +949,20 @@ function App() {
         {tab === "jobs" && (
           <>
             <div className="record-list">
+              <div className="record-title">
+                <h2>发布历史</h2>
+                <span>{jobs.length} 条记录</span>
+              </div>
               {jobs.map((j, i) => (
                 <article key={j.id}>
                   <History />
                   <div>
                     <strong>
-                      {labels[j.operation]} · {j.client_id}
+                      {clientNames.has(j.client_id) && (
+                        <>{clientNames.get(j.client_id)} · </>
+                      )}
+                      {labels[j.operation] || j.operation}{" "}
+                      <code>{j.client_id}</code>
                     </strong>
                     <p>
                       <span
@@ -1024,7 +974,7 @@ function App() {
                       </span>{" "}
                       {j.message}
                     </p>
-                    <small>{new Date(j.created * 1000).toLocaleString()}</small>
+                    <small>{timestamp(j.created)}</small>
                   </div>
                   {admin && i === 0 && j.state === "applied" && (
                     <button
@@ -1052,7 +1002,7 @@ function App() {
               <section className="deliveries">
                 <h2>待领取密钥</h2>
                 <p>
-                  可生成单次领取链接直接发给对接人；也可由管理员在此直接安全领取。
+                  这里显示管理员直接创建的密钥。员工申请的密钥请前往接入申请详情查看领取状态。
                 </p>
                 {deliveries.map((d) => {
                   const claimUrl = `${window.location.origin}/claim/${d.id}`;
@@ -1074,7 +1024,7 @@ function App() {
                         </div>
                         <small>
                           关联发布 {d.draft_id.slice(0, 8)} ·{" "}
-                          {new Date(d.expires * 1000).toLocaleString()} 到期
+                          {timestamp(d.expires)} 到期
                         </small>
                       </div>
                       <div className="delivery-actions">
@@ -1098,8 +1048,12 @@ function App() {
                           onClick={() =>
                             run(async () => {
                               setSecret(
-                                (await api("/deliveries/" + d.id + "/claim", {}))
-                                  .secret,
+                                (
+                                  await api(
+                                    "/deliveries/" + d.id + "/claim",
+                                    {},
+                                  )
+                                ).secret,
                               );
                               await refresh();
                             })
@@ -1117,7 +1071,7 @@ function App() {
           </>
         )}
         {tab === "audit" && (
-          <div className="table-wrap">
+          <div className="panel table-wrap audit">
             <table>
               <thead>
                 <tr>
@@ -1130,12 +1084,20 @@ function App() {
               <tbody>
                 {audit.map((x) => (
                   <tr key={x.id}>
-                    <td>{new Date(x.at * 1000).toLocaleString()}</td>
-                    <td>{x.actor}</td>
-                    <td>
+                    <td>{timestamp(x.at)}</td>
+                    <td data-label="操作者">{x.actor}</td>
+                    <td data-label="操作" title={x.action}>
                       {(
                         {
                           login: "登录",
+                          "application-submitted": "提交申请",
+                          "application-approved": "审批通过",
+                          "application-returned": "退回申请",
+                          "application-resubmitted": "补充申请",
+                          "application-rejected": "拒绝申请",
+                          "application-publishing": "发起发布",
+                          "application-reissuing": "重新签发密钥",
+                          "application-claimed": "领取应用密钥",
                           "draft-created": "创建草稿",
                           "deployment-requested": "提交发布",
                           "secret-claimed": "领取密钥",
@@ -1144,16 +1106,17 @@ function App() {
                         } as any
                       )[x.action] || x.action}
                     </td>
-                    <td>
-                      <code>{x.target}</code>
+                    <td data-label="对象">
+                      <code>{x.target || "—"}</code>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {!audit.length && <div className="empty">暂无操作记录</div>}
           </div>
         )}
-      </main>
+      </Console>
       {form && (
         <div className="overlay">
           <section
@@ -1573,7 +1536,7 @@ function App() {
           </form>
         </Modal>
       )}
-    </div>
+    </>
   );
 }
 function SecuritySettings({
@@ -1628,8 +1591,9 @@ function SecuritySettings({
   }
   return (
     <section className="settings-panel">
-      <h2>账户安全</h2>
-      <p>当前账户：{me.username}</p>
+      <div className="settings-user"><span className="avatar">{me.username.slice(0,1).toUpperCase()}</span>
+        <div><h2>{me.username}</h2><small>当前管理员账户</small></div>
+      </div>
       {message && (
         <div className="notice" role="status">
           {message}

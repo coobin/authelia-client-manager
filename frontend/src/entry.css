@@ -1,0 +1,76 @@
+/* The employee and administrator entry points share a visual identity. */
+.login-page { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(500px, 1fr); background: white; }
+.entry-visual, .claim-container {
+  position: relative;
+  color: white;
+  background:
+    radial-gradient(ellipse at 64% 43%, #135f64 0, transparent 52%),
+    linear-gradient(149deg, #0d2a36 5%, #0e404b 56%, #0b2834);
+}
+.entry-visual {
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 40px clamp(40px, 5vw, 100px) 50px;
+  overflow: hidden;
+}
+.entry-visual .brand { position: absolute; top: clamp(28px, 5vh, 65px); }
+.identity-scene { align-self: center; width: min(118%, 800px); margin: 25px 0 4px; flex-shrink: 0; }
+.identity-scene svg { width: 100%; max-height: 57vh; }
+.entry-copy { text-align: center; }
+.entry-copy h1 { font-size: clamp(27px, 2.3vw, 40px); letter-spacing: 1px; color: white; }
+.entry-copy p { color: #c0dedc; font-size: 15px; margin-top: 12px; line-height: 1.7; }
+.entry-body { display: grid; align-items: center; padding: 60px clamp(32px, 6vw, 120px); }
+.login-form, .applicant-welcome { width: 100%; max-width: 400px; margin-inline: auto; }
+.entry-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; color: var(--accent); background: var(--tint); margin-bottom: 22px; }
+.entry-body h2 { font-size: 28px; }
+.entry-body h2 + p { color: var(--muted); margin: 9px 0 32px; font-size: 15px; }
+.login-form label { margin-bottom: 20px; }
+.login-form input:not([type="checkbox"]) { min-height: 46px; font-size: 16px; }
+.entry-body .primary { margin-top: 7px; width: 100%; min-height: 46px; font-size: 15px; font-weight: 600; }
+.entry-body .primary + small { margin: 14px auto 0; text-align: center; }
+.login-form > a, .entry-switch { display: flex; gap: 6px; align-items: center; justify-content: center; padding-top: 22px; border-top: 1px solid var(--line); margin-top: 28px; font-weight: 540; }
+.applicant-welcome ol { display: grid; gap: 22px; padding: 0; margin: 0 0 25px; list-style: none; }
+.applicant-welcome li { position: relative; display: flex; align-items: flex-start; gap: 15px; }
+.applicant-welcome li > svg { width: 38px; height: 38px; padding: 9px; color: var(--accent); border: 1px solid #d1e4e1; border-radius: 12px; }
+.applicant-welcome li:not(:last-child)::before { display: block; content: ""; position: absolute; top: 43px; bottom: -16px; left: 19px; border-left: 1px dashed #a1c9c0; }
+.applicant-welcome li strong { font-size: 15px; }
+.applicant-welcome li small { margin-top: 3px; }
+.claim-container { padding: 36px 25px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 26px; min-height: 100dvh; }
+.claim-card { background: white; color: var(--text); padding: 32px; width: min(475px, 100%); border-radius: 18px; box-shadow: 0 12px 42px #071d2b40; }
+.claim-header { text-align: center; margin-bottom: 24px; }
+.claim-header h1 { font-size: 22px; }
+.claim-header p { margin-top: 8px; color: var(--muted); }
+.claim-icon-wrapper { display: grid; place-items: center; width: 60px; height: 60px; padding: 0; margin: 0 auto 17px; border-radius: 50%; color: var(--accent); background: var(--tint); }
+.claim-icon-wrapper.error { color: var(--red); background: #fff2f1; }
+.claim-icon-wrapper.waiting { color: #8f570a; background: #fff3dc; }
+.claim-meta-box, .claim-secret-box { background: var(--soft); border: 1px solid var(--line); padding: 15px; margin-bottom: 18px; border-radius: 10px; }
+.claim-meta-row { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 10px; }
+.claim-meta-row + .claim-meta-row { margin-top: 12px; }
+.claim-meta-label { color: var(--muted); font-size: 13px; }
+.claim-meta-value { overflow-wrap: anywhere; font-weight: 550; }
+.claim-warning { margin-block: 18px; font-size: 13px; }
+.claim-btn-large { width: 100%; min-height: 44px; }
+.claim-footer-nav { text-align: center; margin-top: 14px; }
+.claim-footer-nav button { background: transparent; border: 0; font-size: 13px; color: var(--muted); }
+@media (max-width: 860px) {
+  .login-page { grid-template-columns: minmax(0,1fr); grid-template-rows: auto 1fr; }
+  .entry-visual { min-height: 165px; padding: 24px max(24px, calc((100vw - 430px) / 2)); justify-content: space-between; }
+  .entry-visual .brand { position: static; }
+  .identity-scene { position: absolute; top: -5px; right: max(0px, calc((100vw - 560px) / 2)); width: 218px; margin: 0; z-index: -1; }
+  .entry-copy { text-align: left; max-width: 55%; }
+  .entry-copy h1 { font-size: 20px; }
+  .entry-copy p, .entry-icon { display: none; }
+  .entry-body { padding: 32px 24px 48px; align-items: start; }
+  .entry-body h2 { font-size: 23px; }
+  .entry-body h2 + p { margin-bottom: 24px; }
+}
+@media (max-width: 500px) {
+  .identity-scene { width: min(49vw, 192px); right: 0; top: 50%; transform: translateY(-50%); }
+  .entry-copy h1 { font-size: 17px; }
+  .entry-body h2 + p { font-size: 14px; }
+  .claim-card { padding: 22px; }
+  .claim-container { padding: 20px 14px; }
+  .claim-meta-row { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+}

@@ -1,0 +1,118 @@
+/* Navigation and account */
+.brand, .rail-top, .account, .console-top, .applicant-header > div, .applicant-actions, .console-top a, .applicant-actions a {
+  display: flex;
+  align-items: center;
+}
+.brand { gap: 11px; color: inherit; width: fit-content; }
+.brand svg { width: 36px; color: #13a792; }
+.brand strong { font-size: 18px; line-height: 1.3; display: block; color: var(--ink); letter-spacing: .5px; }
+.brand small { color: var(--muted); font-size: 12px; line-height: 1.35; font-weight: 500; }
+.shell { --rail-width: 226px; min-height: 100vh; }
+.sidebar {
+  display: flex;
+  position: fixed;
+  flex-direction: column;
+  inset: 0 auto 0 0;
+  height: 100dvh;
+  width: var(--rail-width);
+  background: linear-gradient(165deg, #123942, var(--rail) 45%, #0d2934);
+  color: #c5d6db;
+  padding: 0 15px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  z-index: 10;
+}
+.rail-top { justify-content: space-between; padding: 26px 10px 4px; }
+:is(.sidebar, .entry-visual, .claim-container) .brand strong { color: white; }
+:is(.sidebar, .entry-visual, .claim-container) .brand small { color: #a3c2c7; }
+:is(.sidebar, .entry-visual, .claim-container) .brand svg { color: #29bba6; }
+.sidebar button { background: none; color: inherit; border: 0; }
+.sidebar button:enabled:hover { color: white; background: #ffffff12; }
+.sidebar nav { position: relative; margin-bottom: 44px; flex: 1; z-index: 1; }
+.sidebar nav p { margin: 38px 14px 12px; font-size: 12px; color: #94afb6; }
+.sidebar nav button {
+  position: relative;
+  width: 100%;
+  justify-content: flex-start;
+  padding: 12px 14px;
+  gap: 13px;
+  margin: 4px 0;
+  font-weight: 480;
+}
+.sidebar nav button b { margin-left: auto; font-size: 12px; border-radius: 5px; background: #ffffff18; padding: 0 6px; }
+.sidebar nav button[aria-current], .sidebar nav button[aria-current]:hover {
+  background: #1b504f;
+  color: #effffb;
+  font-weight: 600;
+}
+.sidebar nav button[aria-current] svg { color: #6ce3c7; }
+.sidebar nav button[aria-current]::before { position: absolute; content: ""; width: 3px; height: 20px; left: 0; border-radius: 3px; background: #68e3c4; }
+.rail-lines { position: absolute; width: 100%; bottom: 70px; left: 0; color: #64d9c6; opacity: .14; pointer-events: none; }
+.account { border-top: 1px solid #ffffff1c; padding: 20px 6px; gap: 10px; }
+.account > div { flex: 1; min-width: 0; }
+.account small { color: #a5c2c6; font-size: 12px; }
+.account strong { color: white; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.account button, .rail-top button, .applicant-actions button { padding: 8px; }
+.avatar { display: grid; place-items: center; width: 36px; aspect-ratio: 1; flex: none; border-radius: 50%; background: #d6f0eb; color: #08665f; font-size: 15px; font-weight: 650; }
+.account .avatar { background: #36616a; color: white; }
+dialog.mobile-nav:not([open]), .console-top .open-menu { display: none; }
+.console-body { margin-left: var(--rail-width); }
+.console-top, .applicant-header { background: white; border-bottom: 1px solid var(--line); }
+.console-top, .applicant-header > div { padding: 0 clamp(22px, 3vw, 52px); height: 70px; gap: 20px; }
+.console-top .icon-button { border: 0; min-height: 34px; padding: 6px; color: #5b737f; margin-left: -6px; }
+.console-label { border-left: 1px solid var(--line); padding-left: 19px; margin-left: -6px; font-weight: 520; color: var(--text); }
+.console-top .availability { display: flex; align-items: center; gap: 8px; margin-left: auto; color: #47626b; font-size: 13px; }
+.availability::before { content: ""; height: 7px; width: 7px; background: #18a075; border-radius: 50%; box-shadow: 0 0 0 4px #e8f7f0; }
+.availability.limited::before { background: #d78b18; box-shadow: 0 0 0 4px #fff4dd; }
+.console-top a, .applicant-actions a { gap: 5px; font-weight: 520; color: var(--text); }
+.console-top a:hover, .applicant-actions a:hover { color: var(--accent); }
+.console-top a { padding-left: 20px; border-left: 1px solid var(--line); }
+.console-label + a { margin-left: auto; }
+.workspace, .applicant-content { max-width: 1680px; margin: auto; padding: 32px clamp(22px, 3vw, 52px) 70px; container-type: inline-size; }
+.page-title, .application-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.page-title p, .application-title p { color: var(--muted); margin-top: 6px; }
+.page-title b { color: var(--accent); }
+.page-title button[aria-label^="刷新"] { padding: 9px 10px; }
+.applicant-header > div, .applicant-content { max-width: 1380px; margin: auto; }
+.applicant-header > div { justify-content: space-between; }
+.applicant-actions { gap: 10px; }
+.applicant-actions a { margin-right: 12px; }
+.applicant-actions button { background: none; border: 0; color: var(--muted); }
+.applicant-actions .avatar { width: 32px; }
+@media (min-width: 1121px) {
+  .shell.collapsed { --rail-width: 76px; }
+  .collapsed aside.sidebar { padding-inline: 12px; }
+  .collapsed aside :is(.brand span, nav span, nav p, nav b, .account div, .rail-lines) { display: none; }
+  .collapsed aside :is(.rail-top, nav button) { justify-content: center; }
+  .collapsed aside nav > div { margin-top: 40px; }
+  .collapsed aside .account { flex-direction: column; }
+}
+@media (max-height: 720px) { .rail-lines { display: none; } }
+@media (max-width: 1120px) {
+  aside.sidebar, .console-top .collapse { display: none; }
+  .console-body { margin-left: 0; }
+  .console-top .open-menu { display: inline-flex; }
+  .mobile-nav[open] { width: 255px; margin: 0; max-height: none; }
+  .console-top, .applicant-header > div { height: 62px; }
+}
+@media (max-width: 620px) {
+  .console-top, .applicant-header > div { padding-inline: 16px; gap: 10px; }
+  .console-top .availability { display: none; }
+  .console-top a { border: 0; padding: 0; font-size: 13px; margin-left: auto; }
+  .console-top button.primary { padding: 6px 10px; min-height: 35px; font-size: 13px; }
+  .console-label { padding-left: 10px; margin: 0; font-size: 13px; }
+  .applicant-header .brand svg { width: 28px; }
+  .applicant-header .brand strong { font-size: 16px; }
+  .applicant-actions { gap: 7px; font-size: 13px; }
+  .applicant-actions .avatar { display: none; }
+  .applicant-actions .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 75px; }
+  .applicant-actions a { margin-right: 0; }
+  .applicant-actions button { padding: 4px; }
+  .workspace, .applicant-content { padding: 22px 14px 50px; }
+  .page-title { gap: 10px; flex-wrap: wrap; margin-bottom: 17px; }
+  .page-title p { font-size: 13px; }
+}
+@media (max-width: 365px) {
+  .console-label, .applicant-actions .user-name { display: none; }
+}
