@@ -98,6 +98,74 @@ def publish(admin, aid, **extra):
     return r.json()["id"]
 
 
+def check_key_status(client, aid, expected):
+    summary = next(d for d in client.get("/api/applications").json() if d["id"] == aid)
+    current = detail(client, aid)
+    for key in ("key_status", "issued_at", "expires_at", "claimed_at", "applicant_name"):
+        assert summary[key] == current[key]
+    assert current["key_status"] == expected
+    return current
+
+
+def test_key_status_survives_expiry_cleanup_and_reissue(system):
+    employee, admin = applicant(system), login(system)
+    aid = create(employee)
+    assert check_key_status(admin, aid, "not_issued")["issued_at"] is None
+    approve(admin, aid)
+    jid = publish(admin, aid)
+    wait(system[2])
+    d = check_key_status(employee, aid, "pending")
+    assert d["expires_at"] == d["delivery"]["expires"] == d["issued_at"] + 86400
+    assert d["applicant_name"] == "employee" != d["payload"]["technical_owner"]
+    expired = now() - 10
+    with system[1].connect() as db:
+        db.execute("UPDATE drafts SET created=? WHERE id=?", (expired - 86400, jid))
+        db.execute("UPDATE deliveries SET expires=? WHERE draft_id=?", (expired, jid))
+    assert check_key_status(admin, aid, "expired")["delivery"] is None
+    system[1].cleanup()
+    d = check_key_status(employee, aid, "expired")
+    assert d["expires_at"] == expired and d["claimed_at"] is None
+    assert d["status"] == "ready"
+    publish(admin, aid, reissue=True)
+    wait(system[2])
+    assert check_key_status(admin, aid, "pending")["expires_at"] > now()
+    assert employee.post(f"/api/applications/{aid}/claim", json={}).status_code == 200
+    d = check_key_status(admin, aid, "claimed")
+    assert d["claimed_at"] and d["delivery"] is None
+    assert d["status"] == "ready"
+    publish(admin, aid, reissue=True)
+    wait(system[2])
+    d = check_key_status(employee, aid, "pending")
+    assert d["claimed_at"] is None
+    assert [e["action"] for e in d["events"]][-2:] == ["claimed", "reissuing"]
+
+
+def test_missing_unexpired_delivery_is_not_pending_or_expired(system):
+    employee, admin = applicant(system), login(system)
+    aid = create(employee)
+    approve(admin, aid)
+    jid = publish(admin, aid)
+    wait(system[2])
+    with system[1].connect() as db:
+        db.execute("DELETE FROM deliveries WHERE draft_id=?", (jid,))
+    d = check_key_status(admin, aid, "unavailable")
+    assert d["delivery"] is None and d["claimed_at"] is None
+
+
+def test_status_poll_requires_login_without_extending_idle_session(system):
+    employee = applicant(system)
+    aid = create(employee)
+    seen = now() - 50
+    with system[1].connect() as db:
+        db.execute("UPDATE sessions SET seen=?", (seen,))
+    for path in ("/api/applications", f"/api/applications/{aid}"):
+        assert employee.get(path + "?poll=1").status_code == 200
+    with system[1].connect() as db:
+        assert db.execute("SELECT seen FROM sessions").fetchone()["seen"] == seen
+        db.execute("UPDATE sessions SET seen=?", (now() - 1801,))
+    assert employee.get("/api/applications?poll=1").status_code == 401
+
+
 def test_designated_approver_applies_to_existing_and_new_requests(system, monkeypatch):
     existing = create(applicant(system))
     _, store, engine, seed, password = system
@@ -168,6 +236,10 @@ def test_application_full_flow_and_identity_isolation(system):
             "SELECT id FROM deliveries WHERE draft_id=?", (jid,)
         ).fetchone()["id"]
     anon = TestClient(admin.app, headers={"Origin": "http://testserver"})
+    for client in (employee, admin):
+        for path in ("/api/applications", f"/api/applications/{aid}"):
+            response = client.get(path)
+            assert did not in response.text and "secret_hash" not in response.text
     assert anon.get(f"/api/claim/{did}").status_code == 404
     assert anon.post(f"/api/claim/{did}").status_code == 404
     assert admin.post(f"/api/deliveries/{did}/claim", json={}).status_code == 403
@@ -206,6 +278,7 @@ def test_application_full_flow_and_identity_isolation(system):
         == 200
     )
     assert detail(employee, aid)["status"] == "completed"
+    assert check_key_status(admin, aid, "claimed")["claimed_at"]
 
 
 def test_return_resubmit_and_stale_review(system):
@@ -287,6 +360,7 @@ def test_public_client_has_no_secret_and_default_scopes(system):
     wait(system[2])
     d = detail(employee, aid)
     assert d["status"] == "ready" and d["approved"]["public"] and d["delivery"] is None
+    assert check_key_status(employee, aid, "not_required")["issued_at"] is None
     assert employee.post(f"/api/applications/{aid}/claim", json={}).status_code == 410
 
 
@@ -345,6 +419,7 @@ def test_fail_closed_after_provider_changes_or_pruned_history(system):
     jid = publish(admin, aid)
     wait(system[2])
     system[2].update(jid, "rolled_back", "Recovery")
+    assert check_key_status(admin, aid, "unavailable")["delivery"]["ready"] is False
     assert employee.post(f"/api/applications/{aid}/claim", json={}).status_code == 409
     with system[2].db.connect() as db:
         db.execute("DELETE FROM jobs WHERE id=?", (jid,))
@@ -468,6 +543,7 @@ def test_external_credential_change_blocks_old_secret_delivery(system):
     cfg = system[2].config
     cfg.write_text(cfg.read_text().replace(hashed, replacement))
     assert detail(employee, aid)["status"] == "attention"
+    assert check_key_status(admin, aid, "unavailable")["delivery"]["ready"] is False
     assert employee.post(f"/api/applications/{aid}/claim", json={}).status_code == 409
 
 

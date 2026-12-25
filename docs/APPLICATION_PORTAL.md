@@ -1,7 +1,7 @@
 # Online application portal
 
 Employees open `/` (the legacy `/apply` URL also works), sign in with the configured identity provider, submit
-application details, and follow review, publication and acceptance in one place.
+application details, and follow review, publication and key delivery in one place.
 The administrator console is at `/admin` with its existing independent login.
 The portal replaces the offline application form; the authentication integration
 requirements still apply.
@@ -9,7 +9,7 @@ requirements still apply.
 Set `ACM_APPLICATION_APPROVER` on the web service to the exact username of
 the local administrator who handles all access requests. This applies to
 existing and future applications. Only that administrator can see the shared
-queue and review, publish, or confirm acceptance of requests. With no value set,
+queue and review, publish or reissue keys for requests. With no value set,
 any local administrator can handle requests. Administrator permissions outside
 the application workflow are unaffected.
 
@@ -73,17 +73,27 @@ administrator access or links to an existing administrator by email.
    The administrator can require two-factor authentication.
 3. Approval freezes the reviewed configuration. Publication is a separate
    deliberate action requiring recent administrator password/TOTP verification
-   and acknowledgement of provider restart impact.
+   and acknowledgement of provider restart impact. If verification has expired,
+   a dialog names the application and the requested action. Confirming with
+   valid credentials continues that same versioned request. Cancelling or failing
+   verification leaves the configuration unchanged.
 4. Publication validates the current provider revision, stores a draft, generates
    encrypted credentials, and submits the existing guarded agent operation.
    Applied jobs and current provider state gate credential availability.
-5. Only the original applicant can claim a confidential client's secret.
-   Secrets expire 24 hours after generation, are claimed atomically once, and
+5. Successful publication ends the portal workflow. Both lists and details show
+   已发布 independently of key collection. Earlier acceptance records remain in
+   the timeline. The API retains its existing ready and completed values and
+   legacy acceptance endpoints for compatibility.
+6. Only the original applicant can claim a confidential client's secret.
+   The collection window closes 24 hours after generation. Keys are claimed atomically once and
    are deleted from the delivery table. Normal connection parameters remain
    available in the application detail.
-6. The applicant records acceptance results covering login, protocol and token
-   validation, permissions, employee suspension, logout, provider outages and
-   sensitive data handling. An administrator confirms completion.
+
+The 密钥状态 column shows the current issuance. An outstanding key shows its
+deadline, a collected key shows the applicant and collection time, and an
+expired unclaimed key stays identifiable after cleanup. Clients using PKCE
+without a secret show 无需密钥. A missing delivery within the collection window
+or a failed live check cannot qualify a key for collection.
 
 Application-generated deliveries are excluded from the administrator's anonymous
 delivery-link list. Both anonymous claim endpoints and the administrator claim
@@ -100,10 +110,10 @@ operator investigation. Provider revision checks prevent silent overwrite.
 
 If a secret expires or is lost, the administrator can reissue it from the
 application detail after arranging the application cutover and acknowledging
-the provider restart. This rotates the secret: the old credential stops working
+the provider restart. The old credential stops working
 once the new configuration is applied. The new delivery is again bound to the
-same applicant. Reissue clears the prior claim and acceptance results, requiring
-the updated integration to be checked again.
+same applicant. Reissue starts a fresh collection window. Earlier claims and
+legacy acceptance results stay in the application history.
 
 Claims fail closed if the related job has been rolled back, the client is
 disabled, or its live configuration or credential no longer matches the approved

@@ -16,7 +16,7 @@ Initial release targeting **Authelia 4.39.1**, a single YAML configuration and a
 - Browser-based first administrator setup, Argon2id passwords and optional TOTP, CSRF protection and audit records.
 - View and copy application connection parameters.
 - Employee OIDC login and a separate `/` portal for online applications,
-  returned submissions, administrator review, controlled publication and acceptance.
+  returned submissions, administrator review, controlled publication and key status.
 - Applicant-bound one-time secret claims and administrator-controlled reissue;
   application credentials cannot be claimed through anonymous delivery links.
 
@@ -62,7 +62,7 @@ python3 scripts/privacy_check.py
 See [the integration procedure](docs/TESTING.md) for validation against a disposable provider. Never attach integration tests to production directory, storage, Redis or employee accounts.
 
 See [the application portal guide](docs/APPLICATION_PORTAL.md) for employee
-login configuration, online review, delivery and acceptance.
+login configuration, online review, publication and credential delivery.
 
 ## Privacy and limitations
 

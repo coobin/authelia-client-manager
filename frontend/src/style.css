@@ -60,10 +60,6 @@
 .application-timeline p { white-space: pre-wrap; margin: 8px 0 0; line-height: 1.7; }
 .application-empty { text-align: center; padding: 50px 20px; color: #6b7e90; }
 .application-empty svg { margin-bottom: 12px; }
-.request-submitted, .request-publishing { background: #eaf1ff; color: #2159b8; }
-.request-returned, .request-attention, .request-failed { background: #fff2de; color: #85520b; }
-.request-ready, .request-completed { background: #e4f4ed; color: #21694d; }
-.request-rejected { background: #fbe8e8; color: #a53939; }
 @media (max-width: 700px) {
   .applicant-header { padding: 18px; flex-wrap: wrap; }
   .applicant-header > div { flex-wrap: wrap; }
@@ -1100,3 +1096,116 @@ dd {
 .application-domain span { overflow-wrap: anywhere; }
 .application-address-preview { background: #f0f5fa; padding: 12px 18px; border-radius: 8px; margin-bottom: 20px; overflow-wrap: anywhere; }
 .application-address-preview p { margin: 6px 0; }
+
+/* Application progress and key delivery have independent lifecycles. */
+.applications {
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.applications .tag {
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 550;
+  padding: 4px 8px;
+  white-space: nowrap;
+  line-height: 1.45;
+}
+.applications .request-ready, .applications .request-completed,
+.applications .key-claimed { background: #e4f4ed; color: #21694d; }
+.applications .request-submitted, .applications .request-publishing { background: #eaf1ff; color: #2159b8; }
+.applications .request-attention, .applications .request-returned { background: #fff2de; color: #85520b; }
+.applications .request-rejected { background: #fbe8e8; color: #a53939; }
+.applications .key-pending { background: #fff1d4; color: #81500a; }
+.applications .key-expired, .applications .key-unavailable,
+.applications .request-failed { background: #fce8e6; color: #a13731; }
+.applications .key-publishing { background: #eaf1ff; color: #2159b8; }
+.application-list th { white-space: nowrap; }
+.application-list td, .application-list th { padding: 16px 14px; }
+.application-list td { overflow-wrap: anywhere; line-height: 1.6; }
+.application-list td strong { min-width: 110px; margin: 0; }
+.application-list td:nth-child(2), .application-list td:nth-child(3),
+.application-list td:nth-child(6) { word-break: keep-all; }
+.application-list td:nth-child(5) { min-width: 194px; }
+.application-list small { color: #546b80; }
+.application-title { overflow-wrap: anywhere; }
+.application-title h2 { margin-bottom: 6px; }
+.application-title p { margin-bottom: 0; }
+.application-title .tag, .key-heading .tag { font-size: 14px; padding: 5px 10px; }
+.key-summary {
+  background: #f4f7fa;
+  border-left: 3px solid #8da5bd;
+  padding: 18px 20px;
+  overflow-wrap: anywhere;
+}
+.key-summary.status-pending { border-left-color: #e4a029; }
+.key-summary.status-expired, .key-summary.status-unavailable { border-left-color: #c04b42; }
+.key-summary.status-claimed { border-left-color: #328467; }
+.key-summary p { margin: 10px 0 0; color: #4b6278; line-height: 1.7; }
+.key-heading { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.key-heading h3 { margin: 0; }
+.key-facts { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 18px 0 0; }
+.key-facts dt { font-size: 13px; color: #51677c; }
+.key-facts dd { margin: 5px 0 0; font-size: 15px; font-weight: 550; }
+.key-summary > button, .key-summary .application-secret,
+.key-summary .application-secret button { margin-top: 14px; }
+.reissue-controls {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #d9e1eb;
+  margin-top: 16px;
+  padding-top: 14px;
+}
+.reissue-controls label { margin-bottom: 0; }
+.reissue-controls input { accent-color: #2159b8; }
+.reissue-controls button:enabled { border-color: #2159b8; color: #2159b8; }
+.timeline-actor { color: #506980; margin-left: 12px; overflow-wrap: anywhere; }
+.application-timeline small { margin-top: 5px; }
+.publication-dialog {
+  width: min(440px, calc(100% - 32px));
+  border: 0;
+  border-radius: 12px;
+  padding: 26px;
+  color: #192d42;
+  box-shadow: 0 24px 80px #0a1c3545;
+  overflow-wrap: anywhere;
+}
+.publication-dialog::backdrop { background: #0c223c99; }
+.publication-dialog h2 { display: flex; align-items: center; gap: 9px; font-size: 19px; }
+.publication-dialog h2 svg { color: #2159b8; }
+.publication-dialog p { line-height: 1.7; }
+.verification-target { font-weight: 600; margin-bottom: 6px; }
+.publication-dialog .application-actions { justify-content: flex-end; margin-top: 24px; }
+@container (max-width: 875px) {
+  .application-list table, .application-list tbody, .application-list tr { display: block; }
+  .application-list thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .application-list tr { padding: 16px; }
+  .application-list tr + tr { border-top: 1px solid #cbd7e4; }
+  .application-list td { display: block; border: 0; padding: 5px 0; }
+  .application-list td:first-child { padding: 0 0 10px; }
+  .application-list td strong { font-size: 16px; }
+  .application-list td[data-label] { display: grid; grid-template-columns: 94px minmax(0,1fr); justify-items: start; align-items: center; }
+  .application-list td[data-label]::before { content: attr(data-label); color: #546b80; font-size: 13px; }
+  .application-list td[data-label] small { grid-column: 2; }
+  .application-list td:last-child { padding: 10px 0 0; }
+  .application-list button { width: 100%; }
+  .application-summary { grid-template-columns: 126px minmax(0, 1fr); }
+}
+@container (max-width: 590px) {
+  .application-summary { grid-template-columns: minmax(0, 1fr); }
+  .application-summary dt { border-bottom: 0; padding-bottom: 0; }
+  .application-summary dd { padding-top: 3px; }
+  .key-summary { padding: 15px 12px; }
+  .key-facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .key-facts > div { display: grid; grid-template-columns: 68px minmax(0,1fr); align-items: center; }
+  .key-facts dd { font-size: 14px; margin: 0; }
+  .key-summary > button, .reissue-controls button { width: 100%; }
+  .publication-dialog { padding: 20px; }
+}
+@media (max-width: 540px) {
+  .workspace:has(.applications) > header { flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+  .workspace:has(.applications) .header-actions { width: 100%; align-items: center; justify-content: space-between; }
+}

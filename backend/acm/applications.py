@@ -13,6 +13,67 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .common import now, secret_pair
 from .models import AgentChange, Client, DraftInput
 
+DELIVERY_TTL = 24 * 60 * 60
+
+# Only join metadata for the current issuance. Never serialize a delivery ID,
+# ciphertext or draft payload into either portal response.
+APPLICATION_SELECT = """
+    SELECT a.*, p.name AS applicant_name, d.created AS issued_at,
+           l.expires AS delivery_expires
+    FROM applications a
+    LEFT JOIN applicants p ON p.username=a.applicant
+    LEFT JOIN drafts d ON d.id=a.draft_id
+    LEFT JOIN deliveries l ON l.draft_id=a.draft_id AND l.claimed=0
+"""
+
+
+def application_data(r):
+    d = dict(r)
+    d["payload"] = json.loads(d["payload"])
+    d["approved"] = json.loads(d["approved"]) if d["approved"] else None
+    d["applicant_name"] = d["applicant_name"] or d["applicant"]
+    return d
+
+
+def describe_key(d, active=False):
+    expires = d.pop("delivery_expires")
+    public = (
+        d["approved"]["public"] if d["approved"] else d["payload"]["app_type"] != "backend"
+    )
+    if public:
+        d["issued_at"] = None
+    # Expired deliveries are purged. The draft retains the issuance time.
+    d["expires_at"] = expires or (
+        d["issued_at"] + DELIVERY_TTL if d["issued_at"] is not None else None
+    )
+    if public:
+        state = "not_required"
+    elif d["claimed_at"] is not None:
+        state = "claimed"
+    elif not d["draft_id"]:
+        state = "not_issued"
+    elif d["status"] == "publishing":
+        state = "publishing"
+    elif d["status"] not in ("ready", "completed"):
+        state = "unavailable"
+    elif d["expires_at"] is not None and d["expires_at"] < now():
+        state = "expired"
+    elif active and expires is not None:
+        state = "pending"
+    else:
+        state = "unavailable"
+    d["key_status"] = state
+
+
+def publication_status(current, state, active=None):
+    if state == "applied":
+        if active is False or (current == "attention" and active is None):
+            return "attention"
+        return "completed" if current == "completed" else "ready"
+    if state in ("failed", "rolled_back", "attention"):
+        return "failed"
+    return "publishing" if state else current
+
 
 class ApplicationInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -105,7 +166,7 @@ class Acceptance(Revision):
 
 def install_applications(app, s, a, current, can_review, approver, fresh_approver):
     def row(c, aid, u):
-        r = c.execute("SELECT * FROM applications WHERE id=?", (aid,)).fetchone()
+        r = c.execute(APPLICATION_SELECT + " WHERE a.id=?", (aid,)).fetchone()
         if not r or (not can_review(u) and r["applicant"] != u["username"]):
             raise HTTPException(404, "申请不存在")
         return r
@@ -124,29 +185,29 @@ def install_applications(app, s, a, current, can_review, approver, fresh_approve
         if r["version"] != version:
             raise HTTPException(409, "申请已更新，请刷新后重试")
 
+    def verify_draft(draft_id):
+        with s.connect() as c:
+            draft = c.execute(
+                "SELECT payload FROM drafts WHERE id=?", (draft_id,)
+            ).fetchone()
+        if not draft:
+            return {"state": None, "active": False, "message": ""}
+        return a.call("POST", "/verify-client", json.loads(draft["payload"]))
+
     def serialize(r):
-        d = dict(r)
-        d["payload"] = json.loads(d["payload"])
-        d["approved"] = json.loads(d["approved"]) if d["approved"] else None
+        d = application_data(r)
         d["delivery"] = None
         d["deployment_state"] = None
         d["deployment_message"] = ""
+        active = False
         if d["draft_id"]:
-            with s.connect() as c:
-                draft = c.execute(
-                    "SELECT payload FROM drafts WHERE id=?", (d["draft_id"],)
-                ).fetchone()
-            receipt = a.call("POST", "/verify-client", json.loads(draft["payload"]))
+            receipt = verify_draft(d["draft_id"])
             state = receipt["state"]
+            active = bool(receipt["active"])
             if state:
                 d["deployment_state"] = state
                 d["deployment_message"] = receipt["message"]
-                if state == "applied":
-                    d["status"] = "completed" if d["status"] == "completed" else "ready"
-                elif state in ("failed", "rolled_back", "attention"):
-                    d["status"] = "failed"
-                else:
-                    d["status"] = "publishing"
+                d["status"] = publication_status(d["status"], state, active)
             # Only the agent can compare the current credential hash with its receipt.
             inv = a.call("GET", "/inventory")
             client = next(
@@ -159,7 +220,6 @@ def install_applications(app, s, a, current, can_review, approver, fresh_approve
                 ),
                 None,
             )
-            active = bool(receipt["active"])
             if not state and client:
                 d["status"] = "attention"
             d["parameters"] = {
@@ -171,46 +231,44 @@ def install_applications(app, s, a, current, can_review, approver, fresh_approve
             }
             if d["status"] in ("ready", "completed") and not active:
                 d["status"] = "attention"
-            with s.connect() as c:
-                delivery = c.execute(
-                    "SELECT expires FROM deliveries WHERE draft_id=? AND claimed=0 AND expires>=?",
-                    (d["draft_id"], now()),
-                ).fetchone()
-            if delivery:
-                d["delivery"] = {"expires": delivery["expires"], "ready": active}
+            expires = d["delivery_expires"]
+            if expires is not None and expires >= now() and d["claimed_at"] is None:
+                d["delivery"] = {"expires": expires, "ready": active}
             with s.connect() as c:
                 c.execute(
                     "UPDATE applications SET status=? WHERE id=? AND draft_id=? AND version=?",
                     (d["status"], d["id"], d["draft_id"], d["version"]),
                 )
+        describe_key(d, active)
         return d
 
     @app.get("/api/applications")
     def applications(u=Depends(current)):
         with s.connect() as c:
-            if can_review(u):
-                rows = c.execute(
-                    "SELECT * FROM applications ORDER BY created DESC,rowid DESC"
-                ).fetchall()
-            else:
-                rows = c.execute(
-                    "SELECT * FROM applications WHERE applicant=? ORDER BY created DESC,rowid DESC",
-                    (u["username"],),
-                ).fetchall()
-        jobs = a.call("GET", "/jobs") if any(r["draft_id"] for r in rows) else []
+            reviewer = can_review(u)
+            rows = c.execute(
+                APPLICATION_SELECT
+                + ("" if reviewer else " WHERE a.applicant=?")
+                + " ORDER BY a.created DESC,a.rowid DESC",
+                () if reviewer else (u["username"],),
+            ).fetchall()
+        states = {}
+        if any(r["draft_id"] for r in rows):
+            states = {j["id"]: j["state"] for j in a.call("GET", "/jobs")}
         out = []
         for r in rows:
-            d = {
-                **dict(r),
-                "payload": json.loads(r["payload"]),
-                "approved": json.loads(r["approved"]) if r["approved"] else None,
-            }
-            job = next((j for j in jobs if j["id"] == r["draft_id"]), None)
-            if job:
-                if job["state"] == "applied" and d["status"] != "completed":
-                    d["status"] = "ready"
-                elif job["state"] in ("failed", "rolled_back", "attention"):
-                    d["status"] = "failed"
+            d = application_data(r)
+            state = states.get(d["draft_id"])
+            active = None
+            # A job alone cannot establish that a key can still be claimed.
+            # Only outstanding deliveries need a live check in the list.
+            if d["delivery_expires"] is not None and d["delivery_expires"] >= now():
+                receipt = verify_draft(d["draft_id"])
+                state, active = receipt["state"], receipt["active"]
+                if not state and d["status"] != "publishing":
+                    d["status"] = "attention"
+            d["status"] = publication_status(d["status"], state, active)
+            describe_key(d, active)
             out.append(d)
         return out
 
@@ -414,6 +472,7 @@ def install_applications(app, s, a, current, can_review, approver, fresh_approve
                     revision=inv["revision"],
                     secret_hash=hashed,
                 )
+                issued_at = now()
                 c.execute(
                     "INSERT INTO drafts(id,payload,owner,environment,created,validated) VALUES(?,?,?,?,?,0)",
                     (
@@ -421,7 +480,7 @@ def install_applications(app, s, a, current, can_review, approver, fresh_approve
                         change.model_dump_json(),
                         p.technical_owner,
                         p.environment,
-                        now(),
+                        issued_at,
                     ),
                 )
                 if r["draft_id"]:
@@ -432,7 +491,7 @@ def install_applications(app, s, a, current, can_review, approver, fresh_approve
                     did = uuid4().hex
                     c.execute(
                         "INSERT INTO deliveries VALUES(?,?,?,?,0)",
-                        (did, jid, s.encrypt(plain, "delivery:" + did), now() + 86400),
+                        (did, jid, s.encrypt(plain, "delivery:" + did), issued_at + DELIVERY_TTL),
                     )
             c.execute(
                 "UPDATE applications SET status='publishing',draft_id=?,operation=?,claimed_at=NULL,acceptance='',updated=? WHERE id=?",

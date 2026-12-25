@@ -236,7 +236,14 @@ def create_app(storage=None, agent=None, *, origin=None, secure=None, static=Non
                 req.headers.get("x-csrf-token", ""), row["csrf"]
             ):
                 raise HTTPException(403, "请求校验失败，请刷新页面")
-            c.execute("UPDATE sessions SET seen=? WHERE id=?", (now(), key))
+            # Automatic status refreshes must not extend an idle login.
+            polling = (
+                req.method == "GET"
+                and req.url.path.startswith("/api/applications")
+                and req.query_params.get("poll") == "1"
+            )
+            if not polling:
+                c.execute("UPDATE sessions SET seen=? WHERE id=?", (now(), key))
         return dict(row)
 
     def admin(u=Depends(current)):
