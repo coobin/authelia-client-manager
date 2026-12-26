@@ -123,7 +123,7 @@ function GrantDetail({ manager: m, app }: { manager: Manager; app: Grant }) {
           <p className="banner">
             {app.managed
               ? "授权档案待核对，请联系管理员确认归属。"
-              : "存量授权仅供查阅。调整权限、暂停或撤销请前往 API 开放平台办理。"}
+              : "如需调整权限、暂停或撤销，请由管理员在「API 管理」的「应用与凭证」中办理。"}
           </p>
         )}
         {tab === "访问规则" && (

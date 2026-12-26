@@ -1,0 +1,10 @@
+# Optional overlay for installations serving the business API from the ACM origin.
+# Load after compose.yml and api-portal.yml. It grants no access to the admin socket.
+services:
+  web:
+    environment:
+      ACM_BUSINESS_SOCKET: /run/business/api.sock
+      PORTAL_API_BASE: ${ACM_ORIGIN:?set the shared application and API origin}
+    volumes:
+      - ${BUSINESS_DIR:?provide private business socket directory}:/run/business:ro
+    stop_grace_period: 135s

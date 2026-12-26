@@ -18,6 +18,8 @@ from tests.test_applications import applicant
 
 WORKER = """
 import { database, set } from './src/database.js';
+import { createGateway } from './src/app.js';
+import { openListeners, closeListeners } from './src/listeners.js';
 import { listenPortal } from './src/portal.js';
 import { fixture } from './src/fixture.js';
 import { random } from './src/shared.js';
@@ -27,8 +29,11 @@ const ctx={db,pepper:random(),env:'production',sandbox:false,liveOps:[],
  portalManagement:{username:'admin',cidrs:['127.0.0.1/32']},kingdee:sandboxKd,
  connector:async op=>op==='sync'?fixture():{configured:true}};
 await set(db,'source.kingdee',{enabled:true,revision:1,version:'demo'});
+const api={...ctx,adminCidrs:['127.0.0.1/32']};
+const app=await createGateway(api);
+await openListeners(app,api,process.env,0);
 const p=await listenPortal(ctx,process.env);
-process.once('SIGTERM',async()=>{await p.close();await db.close()});
+process.once('SIGTERM',async()=>{await p.close();await closeListeners(app,api);await db.close()});
 """
 PREFIX = "/api/management/v1"
 
@@ -66,13 +71,20 @@ def management_worker(patch):
             )
         )
         opts = dict(PORTAL_SECRET_FILE=str(secret), PORTAL_SOCKET=tmp + "/portal.sock")
+        private = Path(tmp) / "data"
+        private.mkdir()
+        private.chmod(0o770)
+        opts.update(
+            BUSINESS_SOCKET=str(private / "api.sock"), BUSINESS_SOCKET_ONLY="true"
+        )
         for k, v in dict(
             **opts,
+            ACM_BUSINESS_SOCKET=opts["BUSINESS_SOCKET"],
             ACM_APPLICATION_APPROVER="admin",
             ACM_GATEWAY_ADMIN="admin",
             ACM_GATEWAY_CIDRS="127.0.0.1/32",
             PORTAL_ENVIRONMENT="production",
-            PORTAL_API_BASE="https://api.example.com",
+            PORTAL_API_BASE="http://testserver",
         ).items():
             patch.setenv(k, v)
         process = subprocess.Popen(
@@ -109,7 +121,7 @@ def post(c, path, body=None, rev=None, status=200, idem=None):
     return r.json()
 
 
-def provision(c):
+def provision(c, custom_rules=None):
     post(c, "/directory/refresh")
     post(c, "/switch", {"enabled": True})
     meta = dict(
@@ -125,7 +137,7 @@ def provision(c):
     app = post(c, "/apps", meta, idem=once)
     assert post(c, "/apps", meta, idem=once) == app
     path = "/apps/" + app["id"]
-    rules = [
+    rules = custom_rules or [
         dict(
             operation="employees.list",
             scope="CUSTOM_DEPARTMENTS",
@@ -151,8 +163,7 @@ def test_production_role_over_private_socket(monkeypatch, request):
         c = browser(fixture)
         me = c.get("/api/me").json()
         assert (
-            me["can_manage_gateway"]
-            and me["gateway_api_base"] == "https://api.example.com"
+            me["can_manage_gateway"] and me["gateway_api_base"] == "http://testserver"
         )
         path, key = provision(c)
         state = c.get(PREFIX + "/state").json()
@@ -179,3 +190,72 @@ def test_production_role_over_private_socket(monkeypatch, request):
         assert applicant(fixture, "demo").get(PREFIX + "/state").status_code == 403
         with fixture[1].connect() as db:
             assert key["token"] not in repr(list(db.iterdump()))
+
+
+def test_shared_origin_business_and_management(monkeypatch, request):
+    with management_worker(monkeypatch):
+        fixture = request.getfixturevalue("system")
+        manager = browser(fixture)
+        path, key = provision(manager)
+        auth = {"Authorization": "Bearer " + key["token"]}
+        endpoint = "/api/v1/employees?fields=employeeId%2Cname&limit=1"
+        with TestClient(fixture[0].app, client=("127.0.0.1", 2000)) as consumer:
+            assert consumer.get(PREFIX + "/state", headers=auth).status_code == 401
+            assert consumer.get(endpoint).status_code == 401
+            assert manager.get(endpoint).status_code == 403  # browser Origin
+            first = consumer.get(endpoint, headers=auth)
+            assert first.status_code == 200
+            data = first.json()["data"]
+            assert len(data) == 1 and set(data[0]) == {"employeeId", "name"}
+            assert (
+                consumer.get("/api/v1/kingdee/openapi.json", headers=auth).status_code
+                == 403
+            )
+            post(manager, path + "/suspend")
+            assert consumer.get(endpoint, headers=auth).status_code == 403
+            post(manager, path + "/enable")
+            assert consumer.get(endpoint, headers=auth).status_code == 200
+            post(manager, "/credentials/" + key["kid"] + "/revoke")
+            assert consumer.get(endpoint, headers=auth).status_code == 401
+
+
+def test_shared_origin_kingdee_grant(monkeypatch, request):
+    with management_worker(monkeypatch):
+        fixture = request.getfixturevalue("system")
+        manager = browser(fixture)
+        ops = manager.get(PREFIX + "/kingdee/catalog").json()["operations"]
+        budget = next(
+            k for k in ops if k.startswith("kingdee.worktime.personnel-budgets.")
+        )
+        endpoint = ops[budget]["path"]
+        _, key = provision(
+            manager,
+            [
+                dict(
+                    operation=budget,
+                    scope="KINGDEE_ORGS",
+                    ids=["100"],
+                    fields=dict.fromkeys(ops[budget]["fields"], "FULL"),
+                    filter=False,
+                    person=None,
+                )
+            ],
+        )
+        with TestClient(fixture[0].app, client=("127.0.0.1", 2000)) as consumer:
+            consumer.headers["Authorization"] = "Bearer " + key["token"]
+            row = consumer.get(endpoint + "?limit=1")
+            assert row.status_code == 200
+            payload = row.json()
+            assert (
+                len(payload["data"]) == 1
+                and payload["data"][0]["budgetCode"] == "YS004"
+            )
+            params = {"limit": 1, "cursor": payload["page"]["nextCursor"]}
+            assert (
+                params["cursor"]
+                and consumer.get(endpoint, params=params).status_code == 200
+            )
+            spec = consumer.get("/api/v1/kingdee/openapi.json")
+            assert spec.status_code == 200 and list(spec.json()["paths"]) == [endpoint]
+            assert consumer.get("/api/v1/employees").status_code == 403
+            assert consumer.get(endpoint + "?orgCode=200").status_code == 403

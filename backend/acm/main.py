@@ -18,6 +18,7 @@ from .common import now, secret_pair, digest
 from .storage import Storage, open_storage
 from .models import DraftInput, AgentChange
 from .management import MAX_BODY, PREFIX, install_management
+from .business import install_business
 
 
 class Login(BaseModel):
@@ -193,6 +194,7 @@ def create_app(storage=None, agent=None, *, origin=None, secure=None, static=Non
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.storage = s
     app.state.agent = a
+    install_business(app, origin)
 
     @app.exception_handler(RequestValidationError)
     async def invalid(req, exc):
@@ -205,8 +207,8 @@ def create_app(storage=None, agent=None, *, origin=None, secure=None, static=Non
 
     @app.middleware("http")
     async def security(req, call_next):
-        management = req.url.path.startswith(PREFIX + "/")
-        limit = MAX_BODY if management else 524288 if req.url.path.startswith("/api/access/") else 65536
+        management = req.scope["path"].startswith(PREFIX + "/")
+        limit = MAX_BODY if management else 524288 if req.scope["path"].startswith("/api/access/") else 65536
         if (
             req.headers.get("content-length", "").isdigit()
             and int(req.headers["content-length"]) > limit

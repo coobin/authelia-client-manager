@@ -60,3 +60,11 @@ checks and audit. Only the explicit issue and reveal flows for independent
 applications can return a secret to the administrator. Keep response bodies out
 of logs. Upstream credentials and operator-only actions remain on the local
 operator channel. Review and pin all four public UI assets before release.
+
+When ACM serves the business API, mount the dedicated business socket directory
+read-only. Never share this directory with the operator or management sockets.
+Only GET requests under `/api/v1/` use this channel. The Web process forwards
+the bearer credential and optional user assertion, ignores browser cookies and
+sets the peer address from its direct TCP connection. Keep proxy header parsing
+and access logging disabled. Gateway authorization, quota and audit remain in
+force. Do not put an untrusted proxy between the client and the Web process.
