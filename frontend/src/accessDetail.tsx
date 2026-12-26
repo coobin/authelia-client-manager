@@ -47,6 +47,8 @@ const warning = {
   revoke: "撤销后此密钥立即失效，无法恢复。请确认相关服务已停止使用。",
 };
 const verbs: Record<string, string> = {
+  adopt: "接管原有授权",
+  unadopt: "撤回代管",
   submitted: "提交申请",
   returned: "退回补充",
   approved: "批准申请",
@@ -73,7 +75,7 @@ export function Events({ list, admin }: { list: Event[]; admin: boolean }) {
           <li key={index}>
             <time>{dateTime(event.at)}</time>
             <strong>{verbs[event.action] || event.action}</strong>
-            {admin && <span className="timeline-actor">{event.actor}</span>}
+            {admin && <span className="timeline-actor">{event.actor === "ssh-operator" ? "运维管理员" : event.actor}</span>}
             {event.comment && <p>{event.comment}</p>}
           </li>
         ))}

@@ -400,7 +400,7 @@ export function Registry({ manager: m, focus, onNew }: { manager: Manager; focus
             <RefreshCw size={16} />
           </button>
           {admin && state.base && /^https?:\/\//.test(state.base) && (
-            <a href={state.base} target="_blank" rel="noreferrer">
+            <a href={new URL("/#apps", state.base).href} target="_blank" rel="noreferrer">
               API 开放平台 <ArrowUpRight size={15} />
             </a>
           )}
