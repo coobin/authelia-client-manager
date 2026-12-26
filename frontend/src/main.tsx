@@ -608,6 +608,7 @@ function App() {
               });
             }}
           >
+            <Brand />
             <span className="entry-icon">
               <ShieldCheck size={24} />
             </span>

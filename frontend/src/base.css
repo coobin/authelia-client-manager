@@ -3,16 +3,18 @@
   font-size: 14px;
   line-height: 1.55;
   font-variant-numeric: tabular-nums;
-  --ink: #182c36;
-  --text: #354c58;
-  --muted: #647784;
-  --bg: #f4f7f8;
-  --line: #dfe7ea;
-  --soft: #f6f9fa;
+  --ink: #182b48;
+  --blue: #2659d0;
+  --nav: #172d51;
+  --text: #354766;
+  --muted: #63748d;
+  --bg: #f1f5fa;
+  --line: #dce4ef;
+  --soft: #f4f7fc;
   --rail: #102f39;
-  --accent: #087b70;
-  --deep: #05675e;
-  --tint: #e5f5f0;
+  --accent: #2659d0;
+  --deep: #1747b8;
+  --tint: #edf3ff;
   --green: #13734d;
   --red: #b13737;
   --radius: 14px;
@@ -25,7 +27,7 @@
 body, h1, h2, h3, p, dl, dd, ol, fieldset { margin: 0; }
 h1, h2, h3, strong, b { font-weight: 620; }
 h1, h2, h3 { line-height: 1.38; color: var(--ink); text-wrap: pretty; }
-h1 { font-size: 26px; letter-spacing: -.5px; }
+h1 { font-size: 25px; letter-spacing: -.5px; }
 h2 { font-size: 18px; }
 h3 { font-size: 16px; }
 p, dd, code, h1, h2, h3, small, strong { overflow-wrap: anywhere; }
@@ -43,28 +45,29 @@ button, .portal-login {
   justify-content: center;
   min-height: 37px;
   padding: 7px 14px;
-  border: 1px solid #d5dfe2;
+  border: 1px solid #d5deeb;
   border-radius: 8px;
   background: white;
   color: var(--text);
   font-weight: 520;
+  font-size:13px;
   line-height: 1.45;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color .14s, color .14s, border-color .14s;
 }
-button:hover:enabled { color: var(--deep); background-color: #f3faf8; border-color: #9bcac0; }
+button:hover:enabled { color: var(--deep); background-color: #f4f7fc; border-color: #b8c9ec; }
 button:disabled { cursor: not-allowed; opacity: .5; }
 button.primary, .primary.portal-login { color: white; border-color: var(--accent); background-color: var(--accent); }
 button.primary:enabled:hover, .primary.portal-login:hover { color: white; background-color: var(--deep); border-color: var(--deep); }
-:focus-visible { outline: 3px solid #54bbac; outline-offset: 3px; }
+:focus-visible { outline: 3px solid #6598fb; outline-offset: 3px; }
 label { display: flex; flex-direction: column; gap: 8px; font-weight: 540; min-width: 0; }
 label small { font-weight: 400; }
 input:not([type="checkbox"]), textarea, select {
   display: block;
   width: 100%;
   min-width: 0;
-  border: 1px solid #d3dfe2;
+  border: 1px solid #d3ddeb;
   border-radius: 8px;
   padding: 10px 12px;
   background: white;
@@ -75,7 +78,7 @@ input::placeholder, textarea::placeholder { color: #81919b; }
 input:not([type="checkbox"]):focus, textarea:focus, select:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px #1094811a;
+  box-shadow: 0 0 0 3px #2659d01a;
 }
 input[readonly]:not([type="checkbox"]), textarea[readonly] { background: var(--soft); color: var(--text); }
 input[type="checkbox"] { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }

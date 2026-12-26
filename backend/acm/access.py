@@ -18,6 +18,17 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from .common import now
 
 DAY = 86_400_000
+# Internal, non-login principals are provisioned offline for legacy grants. They
+# never become employee sessions or recipients of newly issued credentials.
+CUSTODY_PREFIX = "custody:"
+CUSTODY_ACTIONS = frozenset({"change", "renew", "owner", "suspend", "resume", "revoke"})
+
+DAILY_REPORT = "xrxs.attendance.report.daily"
+LEGACY_HOURS = {
+    f"column.holidayType{suffix}Hour": f"假期类型 {number} 时长（小时）"
+    for suffix, number in (("One", 1), ("Two", 2), ("Three", 3), ("Eleven", 11))
+}
+
 IDENT = Annotated[
     str, Field(min_length=1, max_length=200, pattern=r"^[^\x00-\x1f\x7f]+$")
 ]
@@ -253,7 +264,22 @@ def catalog(c, operations):
     return data
 
 
-def validate_rules(cfg, catalog_data, visible):
+def retained_hours(app):
+    """Describe the four pre-existing optional columns only on this grant."""
+    if not app.get("managed") or app.get("mode") != "service":
+        return {}
+    return {
+        field: title
+        for rule in app["rules"]
+        if rule["operation"] == DAILY_REPORT
+        and rule["scope"] == "CUSTOM_DEPARTMENTS"
+        and not rule.get("deny")
+        for field, title in LEGACY_HOURS.items()
+        if rule["fields"].get(field) == "FULL"
+    }
+
+
+def validate_rules(cfg, catalog_data, visible, prior_rules=()):
     delegated = cfg.mode == "delegated"
     ensure(not delegated or catalog_data["delegated"], "当前开放平台不支持员工委托调用")
     pairs = defaultdict(set)
@@ -266,10 +292,32 @@ def validate_rules(cfg, catalog_data, visible):
         )
         ensure(not (op["serviceOnly"] and delegated), "所选接口仅支持后台同步")
         ensure(r.scope in op["scopes"], "数据范围不可用")
-        ensure(
-            set(op["required"]) <= r.fields.keys() <= set(op["fields"]),
-            "请核对字段并保留必选字段",
-        )
+        extras = r.fields.keys() - set(op["fields"])
+        if extras:
+            # The permission is specific to one rule, never to a field name alone.
+            # Do not union department sets across two rules with different fields.
+            ensure(
+                not delegated
+                and r.person is None
+                and r.operation == DAILY_REPORT
+                and r.scope == "CUSTOM_DEPARTMENTS"
+                and extras <= LEGACY_HOURS.keys()
+                and any(
+                    old["operation"] == r.operation
+                    and old["scope"] == r.scope
+                    and old.get("person") is None
+                    and not old.get("deny")
+                    and not old.get("filter")
+                    and set(r.ids) <= set(old["ids"])
+                    and all(
+                        old["fields"].get(k) == r.fields[k] == "FULL" for k in extras
+                    )
+                    for old in prior_rules
+                ),
+                "额外字段不在可申请目录内，存量假期列只能在原部门范围内保留或缩减",
+                403,
+            )
+        ensure(set(op["required"]) <= r.fields.keys(), "请保留接口的必选字段")
         ensure(
             all(
                 v == "FULL" or (k == "mobile" and v == "MASK")
@@ -415,6 +463,14 @@ def employee(c, username):
     ).fetchone()
 
 
+def reserved(username):
+    return bool(username and username.startswith(CUSTODY_PREFIX))
+
+
+def applicant_name(names, username):
+    return "平台代管" if reserved(username) else names.get(username, "")
+
+
 def target_owner(c, payload):
     if payload.action != "owner":
         return None
@@ -422,7 +478,10 @@ def target_owner(c, payload):
         "SELECT a.username FROM applicants a JOIN admins b ON b.username=a.username WHERE lower(a.email)=lower(?) AND b.role='applicant'",
         (payload.ownerEmail,),
     ).fetchall()
-    ensure(len(matches) == 1, "请填写已登录过本平台的唯一员工邮箱，由管理员核实身份")
+    ensure(
+        len(matches) == 1 and not reserved(matches[0]["username"]),
+        "请填写已登录过本平台的唯一员工邮箱，由管理员核实身份",
+    )
     return matches[0]["username"]
 
 
@@ -437,7 +496,16 @@ def profile(c, aid):
 
 
 def validate_request(c, payload, owner, catalog_data, inventory, environment):
-    ensure(employee(c, owner), "请使用统一认证员工账号申请", 403)
+    if reserved(owner):
+        ensure(
+            payload.appId
+            and owner == CUSTODY_PREFIX + payload.appId
+            and payload.action in CUSTODY_ACTIONS,
+            "代管授权不能直接签发或轮换密钥，请先交接给真实员工",
+            403,
+        )
+    else:
+        ensure(employee(c, owner), "请使用统一认证员工账号申请", 403)
     ensure(payload.environment == environment, "申请环境与连接的开放平台环境不一致")
     cfg = payload.config
     if payload.action in ("create", "renew"):
@@ -491,7 +559,12 @@ def validate_request(c, payload, owner, catalog_data, inventory, environment):
                     ensure(r.model_dump() in previous, "未公开的接口不可新增权限", 403)
             visible.update(r["operation"] for r in previous)
     if payload.action in ("create", "change"):
-        validate_rules(cfg, catalog_data, visible)
+        validate_rules(
+            cfg,
+            catalog_data,
+            visible,
+            current["rules"] if payload.action == "change" else (),
+        )
 
 
 def bound(p, item):
@@ -500,6 +573,10 @@ def bound(p, item):
         item["managed"]
         and p
         and p["applicant"]
+        and (
+            not reserved(p["applicant"])
+            or p["applicant"] == CUSTODY_PREFIX + item["id"]
+        )
         and p["binding"]
         and p["binding"] == item.get("ownerBinding")
     )
@@ -524,7 +601,7 @@ def install_access(app, s, current, can_review, fresh_approver):
 
     def participant(u=Depends(current)):
         ensure(
-            can_review(u) or u["role"] == "applicant",
+            not reserved(u["username"]) and (can_review(u) or u["role"] == "applicant"),
             "需要员工身份或指定审批人权限",
             403,
         )
@@ -534,7 +611,17 @@ def install_access(app, s, current, can_review, fresh_approver):
         return app.state.gateway.call("/inventory")["apps"]
 
     def definitions():
-        return app.state.gateway.call("/catalog")
+        result = app.state.gateway.call("/catalog")
+        daily = result["operations"].get(DAILY_REPORT)
+        if daily:
+            # Dynamic leave columns can never become globally discoverable.
+            daily["fields"] = [
+                k for k in daily["fields"] if not k.startswith("column.")
+            ]
+            daily["labels"] = {
+                k: v for k, v in daily["labels"].items() if not k.startswith("column.")
+            }
+        return result
 
     def checked_owner(c, payload, u):
         if not can_review(u):
@@ -583,11 +670,15 @@ def install_access(app, s, current, can_review, fresh_approver):
                     {
                         **{k: v for k, v in item.items() if k != "ownerBinding"},
                         "bound": matches,
+                        "retainedLabels": retained_hours(item),
+                        "custodied": matches and reserved(p["applicant"]),
                         "system": p["system"] if p else group_name,
                         "ssoId": p["sso_id"] if p else None,
                         "reviewed": reviewed,
                         "reviewDue": due,
-                        "applicant_name": names.get(p["applicant"], "") if p else "",
+                        "applicant_name": applicant_name(names, p["applicant"])
+                        if p
+                        else "",
                         "lastReview": p["last_review"] if p else "",
                         "profile": json.loads(p["profile"])
                         if p and p["profile"]
@@ -603,7 +694,8 @@ def install_access(app, s, current, can_review, fresh_approver):
                 req = dict(row)
                 rid = req["id"]
                 request_ids.add(rid)
-                req["applicant_name"] = names.get(req.pop("applicant"), "")
+                req["custodied"] = reserved(req["applicant"])
+                req["applicant_name"] = applicant_name(names, req.pop("applicant"))
                 req["canClose"] = can_close(req)
                 req.pop("posted")
                 req["target_name"] = names.get(req.pop("owner_target"), "")
@@ -959,6 +1051,9 @@ def install_access(app, s, current, can_review, fresh_approver):
         ops = definitions()["operations"]
         allowed = {r["operation"] for r in item["rules"] if not r.get("deny")}
         ensure(allowed and allowed <= ops.keys(), "接口目录已更新，请重新核对授权", 409)
+        if DAILY_REPORT in allowed:
+            daily = ops[DAILY_REPORT]
+            daily["labels"] = {**daily["labels"], **retained_hours(item)}
         bundle = make_bundle(item, {op: ops[op] for op in allowed}, base)
         with s.connect() as c:
             if not reviewer:

@@ -503,7 +503,7 @@ export function ApplicantPortal() {
     <EntryVisual />
     <div className="entry-body">
       <section className="applicant-welcome">
-        <span className="entry-icon"><ClipboardList size={24} /></span>
+        <Brand href="/" /><span className="entry-icon"><ClipboardList size={24} /></span>
         <h2>应用接入申请</h2>
         <p>使用员工账号登录，提交申请或查看已有应用。</p>
         <ol>
@@ -520,9 +520,9 @@ export function ApplicantPortal() {
     </div>
   </main>;
   return <div className="applicant-page">
-    <header className="applicant-header"><div>
+    <header className="mast"><div className="bar">
       <Brand href="/" />
-      <div className="applicant-actions">
+      <div id="access-links" /><div className="account applicant-actions">
         <a href="/admin">{me.role === "admin" ? "管理后台" : "管理员登录"}<ArrowUpRight size={14} /></a>
         <span className="avatar">{(me.name || me.username).slice(0,1).toUpperCase()}</span>
         <span className="user-name">{me.name || me.username}</span>
@@ -531,7 +531,7 @@ export function ApplicantPortal() {
         }}><LogOut size={17} /></button>
       </div>
     </div></header>
-    <main className="applicant-content">
+    <main className="content">
       {error && <div className="error" role="alert">{error}</div>}
       <ApplicationPanel key={me.username} api={api} admin={!!me.can_review_applications} me={me} domain={domain} />
     </main>

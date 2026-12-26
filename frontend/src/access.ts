@@ -20,6 +20,7 @@ export type Op = {
   fields: string[];
   labels: Record<string, string>;
   required: string[];
+  retained?: string[];
   scopes: string[];
   serviceOnly: boolean;
 };
@@ -60,6 +61,7 @@ export type Submission = {
 export type Event = { at: number; actor: string; action: string; comment: string };
 export type AccessRequest = {
   canClose?: boolean;
+  custodied?: boolean;
   id: string;
   applicant_name: string;
   target_name: string;
@@ -87,6 +89,8 @@ export type Credential = {
 export type Grant = Config & {
   profile: Submission | null;
   bound?: boolean;
+  custodied?: boolean;
+  retainedLabels?: Record<string, string>;
   id: string;
   enabled: boolean;
   created: number;
@@ -190,9 +194,46 @@ export function validateConfig(c: Config, state: Access) {
   if (!c.rules.length) return "请至少选择一个接口。";
   if (c.expires !== null && c.expires <= Date.now()) return "请设置将来的截止时间。";
   for (const r of c.rules) {
-    const title = state.operations[r.operation]?.title || r.operation;
+    const op = state.operations[r.operation];
+    const title = op?.title || r.operation;
+    if (
+      op?.retained &&
+      Object.keys(r.fields).some((f) => !op.fields.includes(f)) &&
+      (c.mode !== "service" ||
+        r.scope !== "CUSTOM_DEPARTMENTS" ||
+        clean(r.ids).some((id) => !op.retained!.includes(id)))
+    ) {
+      return title + " 包含原授权专用假期字段。请保留原部门范围或先移除这些字段。";
+    }
     if (!Object.keys(r.fields).length) return title + " 至少需要一个可读字段。";
     if (needsIds(r.scope) && !clean(r.ids).length) return "请填写 " + title + " 的数据范围。";
   }
   return "";
+}
+
+// Dynamic fields already issued on an attendance grant are visible only in that rule.
+export function retainedLabels(app: Grant | undefined, r: Rule) {
+  if (
+    !app ||
+    app.mode !== "service" ||
+    r.operation !== "xrxs.attendance.report.daily" ||
+    r.scope !== "CUSTOM_DEPARTMENTS" ||
+    r.person !== null
+  )
+    return {};
+  return Object.fromEntries(Object.entries(app.retainedLabels || {}).filter(([k]) => Object.hasOwn(r.fields, k)));
+}
+
+export function grantView(state: Access, appId: string | null) {
+  const app = state.apps.find((a) => a.id === appId);
+  const key = "xrxs.attendance.report.daily";
+  const rule = app?.rules.find((r) => r.operation === key && r.person === null);
+  const op = state.operations[key];
+  if (!rule || !op) return state;
+  const labels = retainedLabels(app, rule);
+  if (!Object.keys(labels).length) return state;
+  return {
+    ...state,
+    operations: { ...state.operations, [key]: { ...op, labels: { ...op.labels, ...labels }, retained: rule.ids } },
+  };
 }

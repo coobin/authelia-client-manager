@@ -15,6 +15,7 @@ import { KeyStatus, Progress } from "./applicationStatus";
 import { ConfigEditor } from "./accessRules";
 import {
   actions,
+  grantView,
   base,
   cleanConfig,
   dateTime,
@@ -199,7 +200,8 @@ export function Approval({
 }) {
   const p = r.payload,
     action = p.action,
-    { state, admin, busy } = m;
+    { admin, busy } = m,
+    state = grantView(m.state, p.appId);
   const [comment, setComment] = useState(""),
     [config, update] = useState(p.config),
     [ack, setAck] = useState(false);
@@ -397,7 +399,7 @@ export function Approval({
               )}
             </dl>
             {r.comment && <p className="banner">审批意见　{r.comment}</p>}
-            {!admin && r.status === "returned" && (
+            {(!admin || (r.custodied && app?.custodied && app.bound)) && r.status === "returned" && (
               <button className="primary" onClick={() => m.amend(r)}>
                 补充资料并重新提交
               </button>
@@ -523,6 +525,8 @@ export function ChangeForm({
 }) {
   const [p, set] = useState(payload),
     { action, config } = p;
+  const view = grantView(m.state, p.appId);
+  const custodied = m.admin && m.state.apps.some((a) => a.id === p.appId && a.custodied);
   const isNew = action === "create",
     editable = isNew || ["change", "owner", "renew"].includes(action);
   const update = (v: Partial<Submission>) => set({ ...p, ...v });
@@ -532,7 +536,7 @@ export function ChangeForm({
       target: p.system,
       submit: async () => {
         if (editable && action !== "owner") {
-          const issue = validateConfig(config, m.state);
+          const issue = validateConfig(config, view);
           if (issue) throw Error(issue);
         }
         const data = { ...p, config: editable ? cleanConfig(config) : config };
@@ -558,7 +562,7 @@ export function ChangeForm({
       <p className="impact">{warning[action]}</p>
       {p.kid && <p className="banner">凭证编号　{p.kid}</p>}
       {req?.comment && <p className="banner">审批意见　{req.comment}</p>}
-      {isNew && (
+      {(isNew || custodied) && (
         <section className="form-section application-fields">
           {(
             [
@@ -571,7 +575,13 @@ export function ChangeForm({
           ).map(([k, title]) => (
             <label key={k}>
               {title}
-              <input required maxLength={150} value={p[k]} onChange={(e) => update({ [k]: e.target.value })} />
+              <input
+                disabled={!isNew && k === "system"}
+                required
+                maxLength={150}
+                value={p[k]}
+                onChange={(e) => update({ [k]: e.target.value })}
+              />
             </label>
           ))}
         </section>
@@ -582,7 +592,7 @@ export function ChangeForm({
             <Settings2 size={18} />
             {actions[action]}
           </h2>
-          <ConfigEditor state={m.state} config={config} action={action} update={(c) => update({ config: c })} />
+          <ConfigEditor state={view} config={config} action={action} update={(c) => update({ config: c })} />
           {action === "owner" && (
             <label className="access-owner">
               新负责人工作邮箱

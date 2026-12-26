@@ -1,5 +1,4 @@
 /* API authorizations share the existing employee and reviewer workspaces. */
-.access-nav,
 .access-flex,
 .access-inline,
 .access-filters,
@@ -14,32 +13,6 @@
   display: flex;
   align-items: center;
   gap: 10px;
-}
-.access-nav {
-  border-bottom: 1px solid var(--line);
-  margin: -10px 0 24px;
-  gap: 22px;
-  overflow-x: auto;
-}
-.access-nav button {
-  padding: 11px 2px;
-  border: 0;
-  background: none;
-  border-radius: 0;
-  border-bottom: 3px solid transparent;
-  color: var(--muted);
-}
-.access-nav button[aria-current] {
-  color: var(--deep);
-  border-bottom-color: var(--accent);
-  font-weight: 630;
-}
-.access-nav b {
-  font-size: 12px;
-  padding: 0 5px;
-  border-radius: 4px;
-  color: #8a5300;
-  background: #ffedd0;
 }
 .access-kind {
   color: var(--deep);
@@ -403,17 +376,6 @@ select.kind-filter {
   .access-abilities label small {
     font-size: 12px;
   }
-  .access-nav {
-    gap: 15px;
-    margin-bottom: 16px;
-  }
-  .access-nav button {
-    font-size: 13px;
-    gap: 5px;
-  }
-  .access-nav button svg {
-    display: none;
-  }
   .access-filters .search {
     flex-basis: 100%;
   }
@@ -442,16 +404,6 @@ select.kind-filter {
   select.kind-filter {
     width: auto;
     flex: 1;
-  }
-}
-@container (max-width:367px) {
-  .access-nav {
-    gap: 9px;
-  }
-  .access-nav button {
-    font-size: 12px;
-    gap: 3px;
-    padding-inline: 0;
   }
 }
 

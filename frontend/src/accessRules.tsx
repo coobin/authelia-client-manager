@@ -187,11 +187,16 @@ function createRule(k: string, op: Op, mode: Mode, full: boolean): Rule[] {
 }
 function FieldPicker({ op, rule, max, save }: { op: Op; rule: Rule; max?: Rule; save: (r: Rule) => void }) {
   const [q, setQ] = useState("");
-  const fields = max ? Object.keys(max.fields) : op.fields;
+  const retained = op.retained ? Object.keys(rule.fields).filter((f) => !op.fields.includes(f)) : [];
+  const fields = [
+    ...(max ? Object.keys(max.fields).filter((f) => !op.retained || op.fields.includes(f)) : op.fields),
+    ...retained,
+  ];
   const matched = fields.filter((f) => [f, op.labels[f]].join(" ").toLowerCase().includes(q.trim().toLowerCase()));
   function toggle(list: string[], add: boolean) {
     const next = { ...rule.fields };
     list.forEach((f) => {
+      if (add && retained.includes(f)) return;
       if (add) next[f] = max?.fields[f] || "FULL";
       else if (!op.required.includes(f)) delete next[f];
     });
@@ -219,6 +224,7 @@ function FieldPicker({ op, rule, max, save }: { op: Op; rule: Rule; max?: Rule; 
           清除可选
         </button>
       </div>
+      {retained.length > 0 && <small>原授权专用字段仅可移除。保留时只能在原部门范围内调整。</small>}
       <div className="field-options">
         {matched.map((f) => (
           <label className="check" key={f}>
@@ -230,7 +236,7 @@ function FieldPicker({ op, rule, max, save }: { op: Op; rule: Rule; max?: Rule; 
             />
             <span>
               {op.labels[f] || f}
-              {op.required.includes(f) ? "（必选）" : ""}
+              {op.required.includes(f) ? "（必选）" : retained.includes(f) ? "（原授权）" : ""}
               <code>{f}</code>
             </span>
           </label>

@@ -43,3 +43,10 @@ The authenticated applicant can claim once, with a deadline of at most 24 hours.
 A management decision must never be inferred from a client name or an email
 match alone. Handover changes the gateway binding, and requires a new approval.
 See [the API access guide](docs/API_ACCESS.md) for operations and recovery.
+
+Previously issued service grants require an explicit, offline two-party import.
+Both tools check immutable IDs and the gateway binding. The portal records a
+reserved non-login principal per grant. A custody profile is never a user, an
+SSO assignment, or a credential delivery. Only the designated reviewer can
+manage these grants. Rotation requires a separate approved employee handover.
+The live application credential is preserved and cannot be redisplayed.

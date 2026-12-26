@@ -1,5 +1,7 @@
+import { createPortal } from "react-dom";
 import { Fragment, useState, useEffect, useRef, type ReactNode } from "react";
-import { BookOpen, ClipboardCheck, FolderKey, RefreshCw } from "lucide-react";
+import { anchor, Sections, type Section } from "./console";
+import { RefreshCw } from "lucide-react";
 import { VerifyPublication } from "./applicationStatus";
 import { Approval, ChangeForm } from "./accessDetail";
 import { Registry, Catalog } from "./accessRegistry";
@@ -64,7 +66,7 @@ function queueItem(r: AccessRequest, state: Access) {
     expires_at: cred?.claimUntil ? cred.claimUntil / 1000 : null,
   };
 }
-type Screen = "queue" | "detail" | "register" | "catalog" | "edit";
+type Screen = Section | "detail" | "edit";
 export function AccessCenter({
   children,
   admin = false,
@@ -76,8 +78,10 @@ export function AccessCenter({
   me: any;
   api: Api;
 }) {
+  const initial = (): Section =>
+    location.hash === anchor.register ? "register" : admin && location.hash === anchor.catalog ? "catalog" : "queue";
   const [state, setState] = useState<Access | null>(null),
-    [screen, setScreen] = useState<Screen>("queue");
+    [screen, setScreen] = useState<Screen>(initial);
   const [visit, setVisit] = useState(0);
   const [id, setId] = useState(""),
     [focus, setFocus] = useState(""),
@@ -93,8 +97,11 @@ export function AccessCenter({
     generation = useRef(0);
   useEffect(() => {
     if (admin || me.role === "applicant") refresh();
+    const sync = () => navigate(initial());
+    window.addEventListener("hashchange", sync);
     return () => {
       generation.current++;
+      window.removeEventListener("hashchange", sync);
     };
   }, []);
   useEffect(() => {
@@ -118,6 +125,11 @@ export function AccessCenter({
   function navigate(to: Screen) {
     setError("");
     setNotice("");
+    history.replaceState(
+      null,
+      "",
+      location.pathname + location.search + (to === "register" || to === "catalog" ? anchor[to] : ""),
+    );
     setScreen(to);
     setNewApi(false);
     setFocus("");
@@ -161,8 +173,19 @@ export function AccessCenter({
     setFocus(id);
   }
   function change(app: Grant, action: Action, kid?: string) {
-    if (!app.profile) return;
-    const profile = app.profile;
+    if (!state || !app.managed || app.bound === false || (app.custodied && (!admin || action === "rotate"))) return;
+    const profile =
+      app.profile ??
+      (app.custodied
+        ? {
+            department: "平台代管",
+            businessOwner: app.owner,
+            technicalOwner: app.owner,
+            contact: "平台代管",
+            environment: state.environment,
+          }
+        : null);
+    if (!profile) return;
     setEdit({
       payload: {
         ...profile,
@@ -193,51 +216,58 @@ export function AccessCenter({
     newApi,
     reset: () => setNewApi(false),
   };
+  const links = document.getElementById("access-links");
   return (
     <>
-      {state && (
-        <nav className="access-nav" aria-label="接入与授权">
-          <button
-            aria-current={["queue", "detail", "edit"].includes(screen) ? "page" : undefined}
-            disabled={busy}
-            onClick={() => {
-              setVisit((v) => v + 1);
-              navigate("queue");
+      {links &&
+        createPortal(
+          <Sections
+            admin={admin}
+            active={screen === "register" || screen === "catalog" ? screen : "queue"}
+            busy={busy}
+            count={state?.apps.filter((a) => a.alerts.length).length}
+            open={(to) => {
+              if (to === "queue") setVisit((v) => v + 1);
+              navigate(to);
               refresh();
             }}
-          >
-            <ClipboardCheck size={17} />
-            {admin ? "申请审批" : "我的申请"}
-          </button>
-          <button
-            aria-current={screen === "register" ? "page" : undefined}
-            disabled={busy}
-            onClick={() => {
-              navigate("register");
-              refresh();
-            }}
-          >
-            <FolderKey size={17} />
-            {admin ? "API 授权台账" : "我的 API 授权"}
-            {admin && state.apps.some((a) => a.alerts.length) && (
-              <b>{state.apps.filter((a) => a.alerts.length).length}</b>
-            )}
-          </button>
-          {admin && (
-            <button
-              aria-current={screen === "catalog" ? "page" : undefined}
-              disabled={busy}
-              onClick={() => {
-                navigate("catalog");
-                refresh();
-              }}
-            >
-              <BookOpen size={17} />
-              接口与模板
-            </button>
+          />,
+          links,
+        )}
+      <div className="context">
+        <div className="line">
+          {admin ? "管理控制台" : "接入中心"}
+          <span>›</span>
+          <strong>
+            {screen === "register"
+              ? admin
+                ? "应用授权"
+                : "我的 API 授权"
+              : screen === "catalog"
+                ? "接口与模板"
+                : screen === "edit"
+                  ? "变更申请"
+                  : screen === "detail"
+                    ? "申请详情"
+                    : admin
+                      ? "申请审批"
+                      : "我的申请"}
+          </strong>
+        </div>
+        <div className="line">
+          {state && !offline && (
+            <>
+              <i className="dot" />
+              API 已连接
+            </>
           )}
-        </nav>
-      )}
+          {admin && (
+            <a className="health" href="/">
+              申请门户 ↗
+            </a>
+          )}
+        </div>
+      </div>
       <div ref={status}>
         {offline && (
           <div role="alert" className="error">
