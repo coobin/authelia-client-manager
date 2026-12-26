@@ -1,9 +1,10 @@
 import { createPortal } from "react-dom";
-import { Fragment, useState, useEffect, useRef, type ReactNode } from "react";
+import { Fragment, useState, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { anchor, Sections, type Section } from "./console";
 import { RefreshCw } from "lucide-react";
 import { VerifyPublication } from "./applicationStatus";
 import { Approval, ChangeForm } from "./accessDetail";
+import { GatewayPanel, managementHash, managementLocation, type Place } from "./gatewayPanel";
 import { Registry, Catalog } from "./accessRegistry";
 import {
   actions,
@@ -39,6 +40,7 @@ export type Manager = {
   change: (app: Grant, action: Action, kid?: string) => void;
   amend: (req: AccessRequest) => void;
   showApp: (id: string) => void;
+  manage?: (place: Place) => void;
 };
 function queueItem(r: AccessRequest, state: Access) {
   const { payload: p } = r;
@@ -78,8 +80,16 @@ export function AccessCenter({
   me: any;
   api: Api;
 }) {
+  const permitted = admin && !!me.can_manage_gateway;
+  const [place, setPlace] = useState<Place>(() => managementLocation(location.hash) || { page: "apps" });
   const initial = (): Section =>
-    location.hash === anchor.register ? "register" : admin && location.hash === anchor.catalog ? "catalog" : "queue";
+    permitted && managementLocation(location.hash)
+      ? "manage"
+      : location.hash === anchor.register
+        ? "register"
+        : admin && location.hash === anchor.catalog
+          ? "catalog"
+          : "queue";
   const [state, setState] = useState<Access | null>(null),
     [screen, setScreen] = useState<Screen>(initial);
   const [visit, setVisit] = useState(0);
@@ -96,8 +106,13 @@ export function AccessCenter({
   const status = useRef<HTMLDivElement>(null),
     generation = useRef(0);
   useEffect(() => {
-    if (admin || me.role === "applicant") refresh();
-    const sync = () => navigate(initial());
+    if (initial() !== "manage" && (admin || me.role === "applicant")) refresh();
+    const sync = () => {
+      const to = initial();
+      if (to === "manage") setPlace(managementLocation(location.hash)!);
+      navigate(to);
+      if (to !== "manage") refresh();
+    };
     window.addEventListener("hashchange", sync);
     return () => {
       generation.current++;
@@ -125,11 +140,12 @@ export function AccessCenter({
   function navigate(to: Screen) {
     setError("");
     setNotice("");
-    history.replaceState(
-      null,
-      "",
-      location.pathname + location.search + (to === "register" || to === "catalog" ? anchor[to] : ""),
-    );
+    if (to !== "manage")
+      history.replaceState(
+        null,
+        "",
+        location.pathname + location.search + (to === "register" || to === "catalog" ? anchor[to] : ""),
+      );
     setScreen(to);
     setNewApi(false);
     setFocus("");
@@ -206,7 +222,16 @@ export function AccessCenter({
     setEdit({ payload: req.payload, req });
     navigate("edit");
   }
-  const manager = state ? { state, admin, api, busy, run, refresh, open, change, amend, showApp } : null;
+  function manage(target: Place) {
+    if (!permitted) return;
+    const hash = managementHash(target);
+    if (location.hash !== hash) history.pushState(null, "", hash);
+    setPlace(target);
+    navigate("manage");
+  }
+  const manager = state
+    ? { state, admin, api, busy, run, refresh, open, change, amend, showApp, manage: permitted ? manage : undefined }
+    : null;
   const current = state?.requests.find((r) => r.id === id);
   const queue = {
     state,
@@ -216,17 +241,22 @@ export function AccessCenter({
     newApi,
     reset: () => setNewApi(false),
   };
-  const links = document.getElementById("access-links");
+  const [links, setLinks] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    setLinks(document.getElementById("access-links"));
+  }, []);
   return (
     <>
       {links &&
         createPortal(
           <Sections
             admin={admin}
-            active={screen === "register" || screen === "catalog" ? screen : "queue"}
+            management={permitted}
+            active={screen === "register" || screen === "catalog" || screen === "manage" ? screen : "queue"}
             busy={busy}
             count={state?.apps.filter((a) => a.alerts.length).length}
             open={(to) => {
+              if (to === "manage") return manage({ page: "apps" });
               if (to === "queue") setVisit((v) => v + 1);
               navigate(to);
               refresh();
@@ -234,107 +264,123 @@ export function AccessCenter({
           />,
           links,
         )}
-      <div className="context">
-        <div className="line">
-          {admin ? "管理控制台" : "接入中心"}
-          <span>›</span>
-          <strong>
-            {screen === "register"
-              ? admin
-                ? "应用授权"
-                : "我的 API 授权"
-              : screen === "catalog"
-                ? "接口与模板"
-                : screen === "edit"
-                  ? "变更申请"
-                  : screen === "detail"
-                    ? "申请详情"
-                    : admin
-                      ? "申请审批"
-                      : "我的申请"}
-          </strong>
-        </div>
-        <div className="line">
-          {state && !offline && (
-            <>
-              <i className="dot" />
-              API 已连接
-            </>
-          )}
-          {admin && (
-            <a className="health" href="/">
-              申请门户 ↗
-            </a>
-          )}
-        </div>
-      </div>
-      <div ref={status}>
-        {offline && (
-          <div role="alert" className="error">
-            {offline}　统一认证可独立办理。
-            <button disabled={busy} onClick={() => refresh()}>
-              <RefreshCw size={14} />
-              重试
-            </button>
-          </div>
-        )}
-        {error && (
-          <div role="alert" className="error">
-            {error}
-          </div>
-        )}
-        {notice && (
-          <div role="status" className="notice">
-            {notice}
-          </div>
-        )}
-      </div>
-      {verify && (
-        <VerifyPublication
-          name={verify.target}
-          operation={verify.title}
-          reissue={false}
-          totp={!!me.totp_enabled}
-          busy={busy}
-          error={authError}
-          onSubmit={reauth}
-          onCancel={() => setVerify(null)}
-        />
-      )}
-      {screen === "queue" && <Fragment key={visit}>{children(queue)}</Fragment>}
-      {manager && screen === "register" && (
-        <Registry
-          manager={manager}
-          focus={focus}
-          onNew={() => {
-            navigate("queue");
-            setNewApi(true);
+      {screen === "manage" && permitted ? (
+        <GatewayPanel
+          place={place}
+          me={me}
+          api={api}
+          onNavigate={(page, appId, source) => {
+            if (page === "register") {
+              showApp(appId || "");
+              refresh();
+            } else manage({ page, appId, source });
           }}
         />
+      ) : (
+        <>
+          <div className="context">
+            <div className="line">
+              {admin ? "管理控制台" : "接入中心"}
+              <span>›</span>
+              <strong>
+                {screen === "register"
+                  ? admin
+                    ? "应用授权"
+                    : "我的 API 授权"
+                  : screen === "catalog"
+                    ? "接口与模板"
+                    : screen === "edit"
+                      ? "变更申请"
+                      : screen === "detail"
+                        ? "申请详情"
+                        : admin
+                          ? "申请审批"
+                          : "我的申请"}
+              </strong>
+            </div>
+            <div className="line">
+              {state && !offline && (
+                <>
+                  <i className="dot" />
+                  API 已连接
+                </>
+              )}
+              {admin && (
+                <a className="health" href="/">
+                  申请门户 ↗
+                </a>
+              )}
+            </div>
+          </div>
+          <div ref={status}>
+            {offline && (
+              <div role="alert" className="error">
+                {offline}　统一认证可独立办理。
+                <button disabled={busy} onClick={() => refresh()}>
+                  <RefreshCw size={14} />
+                  重试
+                </button>
+              </div>
+            )}
+            {error && (
+              <div role="alert" className="error">
+                {error}
+              </div>
+            )}
+            {notice && (
+              <div role="status" className="notice">
+                {notice}
+              </div>
+            )}
+          </div>
+          {verify && (
+            <VerifyPublication
+              name={verify.target}
+              operation={verify.title}
+              reissue={false}
+              totp={!!me.totp_enabled}
+              busy={busy}
+              error={authError}
+              onSubmit={reauth}
+              onCancel={() => setVerify(null)}
+            />
+          )}
+          {screen === "queue" && <Fragment key={visit}>{children(queue)}</Fragment>}
+          {manager && screen === "register" && (
+            <Registry
+              manager={manager}
+              focus={focus}
+              onNew={() => {
+                navigate("queue");
+                setNewApi(true);
+              }}
+            />
+          )}
+          {manager && screen === "catalog" && admin && <Catalog manager={manager} key={state!.catalogVersion} />}
+          {manager && screen === "edit" && edit && (
+            <ChangeForm
+              manager={manager}
+              {...edit}
+              cancel={() => (edit.req ? open(edit.req.id) : showApp(edit.payload.appId!))}
+            />
+          )}
+          {manager &&
+            screen === "detail" &&
+            (current ? (
+              <Approval
+                key={current.id + "-" + current.version}
+                request={current}
+                manager={manager}
+                back={() => {
+                  navigate("queue");
+                  refresh();
+                }}
+              />
+            ) : (
+              <p className="muted">正在同步申请记录…</p>
+            ))}
+        </>
       )}
-      {manager && screen === "catalog" && admin && <Catalog manager={manager} key={state!.catalogVersion} />}
-      {manager && screen === "edit" && edit && (
-        <ChangeForm
-          manager={manager}
-          {...edit}
-          cancel={() => (edit.req ? open(edit.req.id) : showApp(edit.payload.appId!))}
-        />
-      )}
-      {manager &&
-        screen === "detail" &&
-        (current ? (
-          <Approval
-            key={current.id + "-" + current.version}
-            request={current}
-            manager={manager}
-            back={() => {
-              navigate("queue");
-              refresh();
-            }}
-          />
-        ) : (
-          <p className="muted">正在同步申请记录…</p>
-        ))}
     </>
   );
 }

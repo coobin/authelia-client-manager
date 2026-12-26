@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   ArrowLeft,
-  ArrowUpRight,
+  Network,
   BellRing,
   BookOpen,
   ChevronRight,
@@ -399,10 +399,10 @@ export function Registry({ manager: m, focus, onNew }: { manager: Manager; focus
           <button disabled={busy} onClick={() => m.refresh()} aria-label="刷新授权">
             <RefreshCw size={16} />
           </button>
-          {admin && state.base && /^https?:\/\//.test(state.base) && (
-            <a href={new URL("/#apps", state.base).href} target="_blank" rel="noreferrer">
-              API 开放平台 <ArrowUpRight size={15} />
-            </a>
+          {m.manage && (
+            <button onClick={() => m.manage?.({ page: "apps", appId: app?.id })}>
+              <Network size={15} /> 应用与凭证
+            </button>
           )}
           {!admin && (
             <button className="primary" onClick={onNew}>
@@ -599,6 +599,17 @@ export function Catalog({ manager: m }: { manager: Manager }) {
           <p>设置员工可以申请的接口。仅在审批并发布后才会生效。</p>
         </div>
         <div className="application-actions">
+          {m.manage && (
+            <button
+              type="button"
+              disabled={dirty || busy}
+              title={dirty ? "请先保存或撤销目录调整" : "查看完整接口目录"}
+              onClick={() => m.manage?.({ page: "catalog" })}
+            >
+              <BookOpen size={15} />
+              完整接口目录
+            </button>
+          )}
           <button
             disabled={busy}
             onClick={() => {

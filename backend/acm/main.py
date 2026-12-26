@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from .common import now, secret_pair, digest
 from .storage import Storage, open_storage
 from .models import DraftInput, AgentChange
+from .management import MAX_BODY, PREFIX, install_management
 
 
 class Login(BaseModel):
@@ -204,15 +205,21 @@ def create_app(storage=None, agent=None, *, origin=None, secure=None, static=Non
 
     @app.middleware("http")
     async def security(req, call_next):
+        management = req.url.path.startswith(PREFIX + "/")
+        limit = MAX_BODY if management else 524288 if req.url.path.startswith("/api/access/") else 65536
         if (
             req.headers.get("content-length", "").isdigit()
-            and int(req.headers["content-length"]) > (524288 if req.url.path.startswith("/api/access/") else 65536)
+            and int(req.headers["content-length"]) > limit
         ):
+            if management:
+                s.audit("anonymous", "gateway-body-denied")
             return JSONResponse({"detail": "请求过大"}, 413)
         if (
             req.method not in ("GET", "HEAD", "OPTIONS")
             and req.headers.get("origin") != origin
         ):
+            if management:
+                s.audit("anonymous", "gateway-origin-denied")
             return JSONResponse({"detail": "请求来源不匹配"}, 403)
         r = await call_next(req)
         for k, v in {
@@ -234,10 +241,14 @@ def create_app(storage=None, agent=None, *, origin=None, secure=None, static=Non
                 (key,),
             ).fetchone()
             if not row or row["created"] < now() - 28800 or row["seen"] < now() - 1800:
+                if req.method == "POST" and req.url.path.startswith(PREFIX + "/"):
+                    s.audit("anonymous", "gateway-session-denied")
                 raise HTTPException(401, "请登录")
             if req.method not in ("GET", "HEAD") and not secrets.compare_digest(
-                req.headers.get("x-csrf-token", ""), row["csrf"]
+                req.headers.get("x-csrf-token", "").encode(), row["csrf"].encode()
             ):
+                if req.url.path.startswith(PREFIX + "/"):
+                    s.audit(row["username"], "gateway-csrf-denied")
                 raise HTTPException(403, "请求校验失败，请刷新页面")
             # Automatic status refreshes must not extend an idle login.
             polling = (
@@ -349,6 +360,10 @@ def create_app(storage=None, agent=None, *, origin=None, secure=None, static=Non
 
     from .access import install_access
     install_access(app, s, current, can_review_applications, fresh_application_approver)
+
+    can_manage_gateway = install_management(
+        app, s, current, can_review_applications, approver_username
+    )
 
     def application_delivery(c, did):
         return c.execute(
@@ -476,9 +491,12 @@ def create_app(storage=None, agent=None, *, origin=None, secure=None, static=Non
         return session_response(body.username)
 
     @app.get("/api/me")
-    def me(u=Depends(current)):
+    def me(req: Request, u=Depends(current)):
         result = {k: u[k] for k in ("username", "role", "csrf", "reauth", "totp_enabled")}
         result["can_review_applications"] = can_review_applications(u)
+        result["can_manage_gateway"] = can_manage_gateway(req, u)
+        if result["can_manage_gateway"]:
+            result["gateway_api_base"] = os.getenv("PORTAL_API_BASE", "").rstrip("/")
         with s.connect() as c:
             profile = c.execute("SELECT name,email FROM applicants WHERE username=?", (u["username"],)).fetchone()
         if profile:

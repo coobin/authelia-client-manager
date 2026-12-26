@@ -709,6 +709,7 @@ function App() {
         user={me.username}
         admin={admin}
         reviewer={canReview}
+        management={!!me.can_manage_gateway}
         inventory={inv}
         pending={drafts.filter((x) => !x.used).length}
         navigate={(id) => {

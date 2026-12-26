@@ -6,6 +6,9 @@ services:
       PORTAL_SECRET_FILE: /run/portal/bridge.key
       PORTAL_API_BASE: ${PORTAL_API_BASE:?configure trusted backend origin}
       PORTAL_ENVIRONMENT: ${PORTAL_ENVIRONMENT:-production}
+      # Optional. Both must match the private worker configuration.
+      ACM_GATEWAY_ADMIN: ${ACM_GATEWAY_ADMIN:-}
+      ACM_GATEWAY_CIDRS: ${ACM_GATEWAY_CIDRS:-}
     group_add: ["${PORTAL_GID:-1000}"]
     volumes:
       - ${PORTAL_DIR:?set private portal socket directory}:/run/portal:ro

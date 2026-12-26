@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   BookOpen,
   FolderKey,
+  Network,
   ClipboardCheck,
   FileClock,
   History,
@@ -25,16 +26,23 @@ const pages = {
 };
 
 export type Tab = "applications" | keyof typeof pages;
-export type Section = "queue" | "register" | "catalog";
-export const anchor: Record<Section, string> = { queue: "", register: "#apps", catalog: "#catalog" };
+export type Section = "queue" | "register" | "catalog" | "manage";
+export const anchor: Record<Section, string> = {
+  queue: "",
+  register: "#apps",
+  catalog: "#catalog",
+  manage: "#api-apps",
+};
 export function Sections({
   active,
+  management,
   admin,
   busy,
   count = 0,
   open,
 }: {
   active?: Section;
+  management?: boolean;
   admin: boolean;
   busy?: boolean;
   count?: number;
@@ -65,6 +73,12 @@ export function Sections({
           接口与模板
         </button>
       )}
+      {management && admin && (
+        <button aria-current={active === "manage" ? "page" : undefined} disabled={busy} onClick={() => open("manage")}>
+          <Network size={17} />
+          API 管理
+        </button>
+      )}
     </nav>
   );
 }
@@ -73,6 +87,7 @@ type Props = {
   user: string;
   admin: boolean;
   reviewer: boolean;
+  management?: boolean;
   pending: number;
   inventory: { demo: boolean; writable: boolean } | null;
   navigate: (tab: Tab) => void;
@@ -87,6 +102,7 @@ export function Console({
   user,
   admin,
   reviewer,
+  management,
   inventory,
   pending,
   navigate,
@@ -101,13 +117,14 @@ export function Console({
       <header className="mast">
         <div className="bar">
           <Brand />
-          <div className="platform-nav">
+          <div className={management ? "platform-nav with-management" : "platform-nav"}>
             {inPanel ? (
               <div id="access-links" />
             ) : (
               reviewer && (
                 <Sections
                   admin
+                  management={management}
                   open={(to) => {
                     history.replaceState(null, "", location.pathname + location.search + anchor[to]);
                     navigate("applications");
@@ -126,7 +143,7 @@ export function Console({
                       key={key}
                       aria-current={tab === key ? "page" : undefined}
                       onClick={() => {
-                        if (Object.values(anchor).includes(location.hash))
+                        if (Object.values(anchor).includes(location.hash) || location.hash.startsWith("#api-"))
                           history.replaceState(null, "", location.pathname + location.search);
                         navigate(key);
                         window.scrollTo(0, 0);

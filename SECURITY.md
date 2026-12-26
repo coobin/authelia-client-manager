@@ -50,3 +50,13 @@ reserved non-login principal per grant. A custody profile is never a user, an
 SSO assignment, or a credential delivery. Only the designated reviewer can
 manage these grants. Rotation requires a separate approved employee handover.
 The live application credential is preserved and cannot be redisplayed.
+
+The optional gateway administration feature extends the private worker's trust
+boundary to the Web service. Enable it only for the designated reviewer and
+restrict the direct peer network on both sides. Management actions are fixed
+routes. Writes require the same origin, session CSRF token, a recent identity
+check and an idempotency key. Gateway controls still enforce custody, version
+checks and audit. Only the explicit issue and reveal flows for independent
+applications can return a secret to the administrator. Keep response bodies out
+of logs. Upstream credentials and operator-only actions remain on the local
+operator channel. Review and pin all four public UI assets before release.

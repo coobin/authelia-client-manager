@@ -82,7 +82,7 @@ class Gateway:
         ensure(
             sock
             and secret_file
-            and path in {"/catalog", "/inventory", "/apply", "/claim"},
+            and path in {"/catalog", "/inventory", "/apply", "/claim", "/manage"},
             "API 开放平台尚未连接",
             503,
         )
@@ -95,7 +95,7 @@ class Gateway:
                 base_url="http://portal",
                 headers={"Authorization": f"Bearer {secret}"},
                 trust_env=False,
-                timeout=12,
+                timeout=130 if path == "/manage" else 12,
             ) as client:
                 response = client.request(
                     "GET" if data is None else "POST", path, json=data
