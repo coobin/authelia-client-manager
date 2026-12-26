@@ -106,12 +106,12 @@ export function Timeline({ item, admin }: { item: {
   </section>;
 }
 
-export function VerifyPublication({ name, reissue, totp, busy, error, onCancel, onSubmit }: {
-  name: string; reissue: boolean; totp: boolean; busy: boolean; error: string;
+export function VerifyPublication({ name, reissue, totp, busy, error, onCancel, onSubmit, operation }: {
+  name: string; reissue: boolean; operation?:string; totp: boolean; busy: boolean; error: string;
   onCancel: () => void; onSubmit: (password: string, code: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const verb = reissue ? "重新签发" : "发布";
+  const verb = operation ? "确认" : reissue ? "重新签发" : "发布";
   useEffect(() => {
     const current = dialog.current!;
     current.showModal();
@@ -128,7 +128,7 @@ export function VerifyPublication({ name, reissue, totp, busy, error, onCancel, 
     }}>
       <h2 id="verification-title"><ShieldCheck size={23} />{verb}前需要安全验证</h2>
       <p className="verification-target">{name}</p>
-      <p id="verification-impact">操作尚未提交。验证通过后将立即{reissue ? "重新签发密钥" : "发布接入配置"}并重启认证服务。{reissue && "新密钥生效后旧密钥立即失效。"}</p>
+      <p id="verification-impact">{operation ? "验证通过后将继续"+operation+"。API 操作不重启认证服务。" : <>操作尚未提交。验证通过后将立即{reissue ? "重新签发密钥" : "发布接入配置"}并重启认证服务。{reissue && "新密钥生效后旧密钥立即失效。"}</>}</p>
       <label>管理员密码<input name="password" type="password" required autoFocus autoComplete="current-password" disabled={busy} /></label>
       {totp && <label>动态验证码<input name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} disabled={busy} /></label>}
       {error && <p role="alert" className="error">{error}</p>}

@@ -1,14 +1,14 @@
 import { AppWindow, Boxes, Layers3, LayoutGrid, PanelsTopLeft, Smartphone, type LucideIcon } from "lucide-react";
 
 export function Brand({ href = "/admin" }: { href?: string }) {
-  return <a className="brand" href={href} aria-label="统一认证应用管理">
+  return <a className="brand" href={href} aria-label="承希应用接入与授权管理">
     <svg viewBox="0 0 40 44" fill="none" aria-hidden>
       <path d="M20 1 38 9v10c0 11-8 19-18 24C10 38 2 30 2 19V9z" fill="currentColor"/>
       <path d="m20 1 18 8v10c0 11-8 19-18 24z" fill="#07766e" opacity=".35"/>
       <path d="M10 29 18.8 10h2.4L30 29h-5l-1.7-4h-6.6L15 29z" fill="white"/>
       <path d="m20 16-2.2 5.4h4.4z" fill="#087e73"/>
     </svg>
-    <span><strong>统一认证</strong><small>Authelia</small></span>
+    <span><strong>承希应用接入</strong><small>认证与数据授权</small></span>
   </a>;
 }
 
@@ -91,8 +91,8 @@ export function EntryVisual({ admin = false }: { admin?: boolean }) {
     <Brand href={admin ? "/admin" : "/"} />
     <IdentityScene />
     <div className="entry-copy">
-      <h1>{admin ? "统一认证应用管理" : "统一认证接入"}</h1>
-      <p>{admin ? "登记应用、审核接入申请，管理发布与凭据交付。" : "为企业应用接入统一身份认证与单点登录。"}</p>
+      <h1>{admin ? "承希应用接入与授权管理" : "承希应用接入中心"}</h1>
+      <p>{admin ? "审核接入申请，管理单点登录、数据授权与凭证交付。" : "统一申请单点登录与业务系统 API 权限。"}</p>
     </div>
   </section>;
 }

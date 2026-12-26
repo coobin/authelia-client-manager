@@ -1,0 +1,11 @@
+# Optional web-only overlay. Use with deploy/compose.yml on a shared Docker host.
+services:
+  web:
+    environment:
+      PORTAL_SOCKET: /run/portal/access.sock
+      PORTAL_SECRET_FILE: /run/portal/bridge.key
+      PORTAL_API_BASE: ${PORTAL_API_BASE:?configure trusted backend origin}
+      PORTAL_ENVIRONMENT: ${PORTAL_ENVIRONMENT:-production}
+    group_add: ["${PORTAL_GID:-1000}"]
+    volumes:
+      - ${PORTAL_DIR:?set private portal socket directory}:/run/portal:ro

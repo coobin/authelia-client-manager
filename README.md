@@ -2,6 +2,8 @@
 
 A self-hosted administrator console for registering OIDC applications with Authelia. 中文界面，独立管理员登录，通过检查、备份和受控发布管理客户端。
 
+[应用接入与 API 授权指南](docs/API_ACCESS.md) covers employee requests, scoped approval, portal delivery, handover, usage review and the optional API gateway bridge.
+
 ## Status
 
 Initial release targeting **Authelia 4.39.1**, a single YAML configuration and a single provider instance. Other versions, template filters, configuration overrides and advanced client types are blocked for writes until tested. This console is not an Authelia project or an identity provider.

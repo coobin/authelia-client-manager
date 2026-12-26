@@ -196,6 +196,9 @@ def create_app(storage=None, agent=None, *, origin=None, secure=None, static=Non
     @app.exception_handler(RequestValidationError)
     async def invalid(req, exc):
         # Pydantic's input/context fields can contain passwords. Never return them.
+        if req.url.path.startswith("/api/access/"):
+            # Dynamic field names in access rules can themselves contain private data.
+            return JSONResponse({"detail":"请核对必填项、字段、IP 范围和授权对象格式"}, status_code=422)
         res = format_validation_error(exc)
         return JSONResponse(res, status_code=422)
 
@@ -203,7 +206,7 @@ def create_app(storage=None, agent=None, *, origin=None, secure=None, static=Non
     async def security(req, call_next):
         if (
             req.headers.get("content-length", "").isdigit()
-            and int(req.headers["content-length"]) > 65536
+            and int(req.headers["content-length"]) > (524288 if req.url.path.startswith("/api/access/") else 65536)
         ):
             return JSONResponse({"detail": "请求过大"}, 413)
         if (
@@ -343,6 +346,9 @@ def create_app(storage=None, agent=None, *, origin=None, secure=None, static=Non
         application_approver,
         fresh_application_approver,
     )
+
+    from .access import install_access
+    install_access(app, s, current, can_review_applications, fresh_application_approver)
 
     def application_delivery(c, did):
         return c.execute(

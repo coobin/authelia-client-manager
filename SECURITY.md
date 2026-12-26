@@ -29,3 +29,17 @@ Do not disclose credentials or production details in public issues. Use the repo
 ## Release checklist
 
 Review source and full history, run privacy and secret scans, inspect image layers and build context, and use fictional screenshots. Public CI never receives production SSH keys or deployment access. Review dependency locks and provider compatibility before updating either.
+
+## Optional API access bridge
+
+The Web service is the approval authority for new portal-managed API grants.
+An authenticated, dedicated Unix socket connects it to the gateway. Anyone with
+both the service secret and socket access could act as the portal. Isolate both
+from the provider agent, employee devices and unrelated services. Never proxy
+this socket to HTTP. The Web service has no gateway operator-socket, database
+or upstream-vault mount. It records approved commands and receipts but never
+the issued API secret. Pending encrypted deliveries are stored in the gateway.
+The authenticated applicant can claim once, with a deadline of at most 24 hours.
+A management decision must never be inferred from a client name or an email
+match alone. Handover changes the gateway binding, and requires a new approval.
+See [the API access guide](docs/API_ACCESS.md) for operations and recovery.

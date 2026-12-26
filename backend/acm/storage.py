@@ -47,11 +47,31 @@ CREATE TABLE IF NOT EXISTS applicants(username TEXT PRIMARY KEY,issuer TEXT NOT 
 CREATE TABLE IF NOT EXISTS oidc_states(id TEXT PRIMARY KEY,browser TEXT NOT NULL,nonce TEXT NOT NULL,verifier BLOB NOT NULL,expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS applications(id TEXT PRIMARY KEY,applicant TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,created INTEGER NOT NULL,updated INTEGER NOT NULL,reviewer TEXT NOT NULL DEFAULT '',comment TEXT NOT NULL DEFAULT '',approved TEXT,draft_id TEXT,claimed_at INTEGER,acceptance TEXT NOT NULL DEFAULT '',operation TEXT NOT NULL DEFAULT 'upsert');
 CREATE TABLE IF NOT EXISTS application_events(id INTEGER PRIMARY KEY,application_id TEXT NOT NULL,at INTEGER NOT NULL,actor TEXT NOT NULL,action TEXT NOT NULL,comment TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS access_catalog(id INTEGER PRIMARY KEY CHECK(id=1),content TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS access_requests(
+  id TEXT PRIMARY KEY,applicant TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1,created INTEGER NOT NULL,updated INTEGER NOT NULL,
+  approved TEXT,reviewer TEXT NOT NULL DEFAULT '',comment TEXT NOT NULL DEFAULT '',
+  result TEXT,error TEXT NOT NULL DEFAULT '',owner_target TEXT,posted TEXT
+);
+CREATE INDEX IF NOT EXISTS access_requests_owner ON access_requests(applicant,created);
+CREATE TABLE IF NOT EXISTS access_profiles(
+  app_id TEXT PRIMARY KEY,applicant TEXT,system TEXT NOT NULL,sso_id TEXT,profile TEXT,binding TEXT,
+  reviewed INTEGER,review_rev INTEGER,last_review TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS access_events(
+  id INTEGER PRIMARY KEY,request_id TEXT,app_id TEXT,at INTEGER NOT NULL,actor TEXT NOT NULL,
+  action TEXT NOT NULL,comment TEXT NOT NULL,snapshot TEXT
+);
+CREATE INDEX IF NOT EXISTS access_events_request ON access_events(request_id,id);
+CREATE INDEX IF NOT EXISTS access_events_app ON access_events(app_id,id);
 """)
 
         # Preserve legacy enrollment until explicitly changed by the administrator.
         with self.connect() as c:
             c.execute("BEGIN IMMEDIATE")
+            if not any(r["name"] == "binding" for r in c.execute("PRAGMA table_info(access_profiles)")):
+                c.execute("ALTER TABLE access_profiles ADD COLUMN binding TEXT")
             columns = {r["name"] for r in c.execute("PRAGMA table_info(admins)")}
             if "totp_enabled" not in columns:
                 c.execute(
