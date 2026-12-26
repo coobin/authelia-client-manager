@@ -232,7 +232,8 @@ def install_management(app, storage, current, can_review, approver):
             return False
         return any(ip in block for block in networks)
 
-    @app.api_route(PREFIX + "/{path:path}", methods=["GET", "POST"])
+    @app.get(PREFIX + "/{path:path}")
+    @app.post(PREFIX + "/{path:path}")
     async def command(path: str, req: Request, u=Depends(current)):
         actor = u["username"]
         if not can_manage(req, u):
